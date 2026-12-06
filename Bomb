@@ -1,4 +1,4 @@
--- Kerr hub Black & White Aesthetic UI Design (Updated Fling + All Features Working)
+-- Kerr hub Black & White Aesthetic UI Design (UI Visibility Fixed + Responsive Mobile/PC Sizing + All Features Working)
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -119,9 +119,10 @@ local ESPContainer = Instance.new("Folder")
 ESPContainer.Name = "ESPOverlay"
 ESPContainer.Parent = ScreenGui
 
--- Main Window (Obsidian & Crisp Ivory Aesthetic - Expanded Panel Size)
-local PANEL_WIDTH = 960
-local PANEL_HEIGHT = 560
+-- Responsive Panel Sizing (Fits both Mobile Landscape and Desktop cleanly)
+local camViewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(960, 560)
+local PANEL_WIDTH = math.clamp(math.floor(camViewport.X * 0.78), 520, 860)
+local PANEL_HEIGHT = math.clamp(math.floor(camViewport.Y * 0.78), 320, 520)
 
 local MainFrame = Instance.new("Frame")
 MainFrame.Name = "MainFrame"
@@ -154,7 +155,7 @@ BackgroundImage.BorderSizePixel = 0
 BackgroundImage.Image = ResolvedBackground
 BackgroundImage.ImageColor3 = Color3.fromRGB(220, 220, 225)
 BackgroundImage.ScaleType = Enum.ScaleType.Crop
-BackgroundImage.ZIndex = 0
+BackgroundImage.ZIndex = 1
 BackgroundImage.Parent = MainFrame
 
 local BackgroundCorner = Instance.new("UICorner")
@@ -168,7 +169,7 @@ BackgroundTint.Position = UDim2.fromScale(0, 0)
 BackgroundTint.BackgroundColor3 = Color3.fromRGB(8, 8, 10)
 BackgroundTint.BackgroundTransparency = math.clamp(Config.BackgroundTransparency or 0.72, 0, 1)
 BackgroundTint.BorderSizePixel = 0
-BackgroundTint.ZIndex = 1
+BackgroundTint.ZIndex = 2
 BackgroundTint.Parent = MainFrame
 
 local TintCorner = Instance.new("UICorner")
@@ -178,12 +179,12 @@ TintCorner.Parent = BackgroundTint
 -- Top Minimalist Header Bar
 local TopBar = Instance.new("Frame")
 TopBar.Name = "TopBar"
-TopBar.Size = UDim2.new(1, 0, 0, 62)
+TopBar.Size = UDim2.new(1, 0, 0, 56)
 TopBar.Position = UDim2.fromOffset(0, 0)
 TopBar.BackgroundColor3 = Color3.fromRGB(16, 16, 19)
-TopBar.BackgroundTransparency = 0.25
+TopBar.BackgroundTransparency = 0.2
 TopBar.BorderSizePixel = 0
-TopBar.ZIndex = 3
+TopBar.ZIndex = 4
 TopBar.Parent = MainFrame
 
 local TopDivider = Instance.new("Frame")
@@ -193,22 +194,22 @@ TopDivider.Position = UDim2.new(0, 0, 1, -1)
 TopDivider.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 TopDivider.BackgroundTransparency = 0.88
 TopDivider.BorderSizePixel = 0
-TopDivider.ZIndex = 4
-TopBar.Parent = MainFrame
+TopDivider.ZIndex = 5
+TopDivider.Parent = TopBar
 
 local BrandLogo = Instance.new("ImageLabel")
 BrandLogo.Name = "BrandLogo"
-BrandLogo.Size = UDim2.fromOffset(38, 38)
-BrandLogo.Position = UDim2.fromOffset(16, 12)
+BrandLogo.Size = UDim2.fromOffset(36, 36)
+BrandLogo.Position = UDim2.fromOffset(14, 10)
 BrandLogo.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 BrandLogo.BorderSizePixel = 0
 BrandLogo.Image = ResolvedBrandLogo
 BrandLogo.ScaleType = Enum.ScaleType.Crop
-BrandLogo.ZIndex = 4
+BrandLogo.ZIndex = 5
 BrandLogo.Parent = TopBar
 
 local BrandLogoCorner = Instance.new("UICorner")
-BrandLogoCorner.CornerRadius = UDim.new(0, 10)
+BrandLogoCorner.CornerRadius = UDim.new(0, 9)
 BrandLogoCorner.Parent = BrandLogo
 
 local BrandLogoStroke = Instance.new("UIStroke")
@@ -219,37 +220,37 @@ BrandLogoStroke.Parent = BrandLogo
 
 local TitleLabel = Instance.new("TextLabel")
 TitleLabel.Name = "TitleLabel"
-TitleLabel.Size = UDim2.fromOffset(260, 22)
-TitleLabel.Position = UDim2.fromOffset(64, 11)
+TitleLabel.Size = UDim2.fromOffset(220, 20)
+TitleLabel.Position = UDim2.fromOffset(58, 9)
 TitleLabel.BackgroundTransparency = 1
 TitleLabel.Text = string.upper(Config.HubName)
 TitleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-TitleLabel.TextSize = 16
+TitleLabel.TextSize = 15
 TitleLabel.Font = Enum.Font.GothamBold
 TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
-TitleLabel.ZIndex = 4
+TitleLabel.ZIndex = 5
 TitleLabel.Parent = TopBar
 
 local SubtitleLabel = Instance.new("TextLabel")
 SubtitleLabel.Name = "SubtitleLabel"
-SubtitleLabel.Size = UDim2.fromOffset(260, 16)
-SubtitleLabel.Position = UDim2.fromOffset(64, 33)
+SubtitleLabel.Size = UDim2.fromOffset(220, 14)
+SubtitleLabel.Position = UDim2.fromOffset(58, 30)
 SubtitleLabel.BackgroundTransparency = 1
 SubtitleLabel.Text = string.upper(Config.Subtitle)
 SubtitleLabel.TextColor3 = Color3.fromRGB(165, 165, 172)
 SubtitleLabel.TextSize = 10
 SubtitleLabel.Font = Enum.Font.GothamMedium
 SubtitleLabel.TextXAlignment = Enum.TextXAlignment.Left
-SubtitleLabel.ZIndex = 4
+SubtitleLabel.ZIndex = 5
 SubtitleLabel.Parent = TopBar
 
 -- Small Live Search Bar in Top-Right Corner (Left of Close Button)
 local SearchBox = Instance.new("TextBox")
 SearchBox.Name = "SearchBox"
-SearchBox.Size = UDim2.fromOffset(190, 32)
-SearchBox.Position = UDim2.new(1, -246, 0.5, -16)
+SearchBox.Size = UDim2.fromOffset(165, 30)
+SearchBox.Position = UDim2.new(1, -218, 0.5, -15)
 SearchBox.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
-SearchBox.BackgroundTransparency = 0.15
+SearchBox.BackgroundTransparency = 0.1
 SearchBox.BorderSizePixel = 0
 SearchBox.ClearTextOnFocus = false
 SearchBox.PlaceholderText = "SEARCH..."
@@ -259,7 +260,7 @@ SearchBox.TextColor3 = Color3.fromRGB(255, 255, 255)
 SearchBox.TextSize = 11
 SearchBox.Font = Enum.Font.GothamMedium
 SearchBox.TextXAlignment = Enum.TextXAlignment.Left
-SearchBox.ZIndex = 5
+SearchBox.ZIndex = 6
 SearchBox.Parent = TopBar
 
 local SearchCorner = Instance.new("UICorner")
@@ -280,17 +281,17 @@ SearchPadding.Parent = SearchBox
 -- Close ("X") Button in Top Header
 local CloseButton = Instance.new("TextButton")
 CloseButton.Name = "CloseButton"
-CloseButton.Size = UDim2.fromOffset(32, 32)
-CloseButton.Position = UDim2.new(1, -46, 0.5, -16)
+CloseButton.Size = UDim2.fromOffset(30, 30)
+CloseButton.Position = UDim2.new(1, -42, 0.5, -15)
 CloseButton.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
-CloseButton.BackgroundTransparency = 0.15
+CloseButton.BackgroundTransparency = 0.1
 CloseButton.BorderSizePixel = 0
 CloseButton.Text = "X"
 CloseButton.TextColor3 = Color3.fromRGB(255, 255, 255)
 CloseButton.TextSize = 13
 CloseButton.Font = Enum.Font.GothamBold
 CloseButton.AutoButtonColor = true
-CloseButton.ZIndex = 5
+CloseButton.ZIndex = 6
 CloseButton.Parent = TopBar
 
 local CloseCorner = Instance.new("UICorner")
@@ -306,12 +307,12 @@ CloseStroke.Parent = CloseButton
 -- Left Slim Monochrome Rail (Home, Movement, Visuals, Troll Tabs)
 local Rail = Instance.new("Frame")
 Rail.Name = "Rail"
-Rail.Size = UDim2.new(0, 168, 1, -63)
-Rail.Position = UDim2.fromOffset(0, 63)
+Rail.Size = UDim2.new(0, 148, 1, -56)
+Rail.Position = UDim2.fromOffset(0, 56)
 Rail.BackgroundColor3 = Color3.fromRGB(14, 14, 17)
-Rail.BackgroundTransparency = 0.32
+Rail.BackgroundTransparency = 0.25
 Rail.BorderSizePixel = 0
-Rail.ZIndex = 3
+Rail.ZIndex = 4
 Rail.Parent = MainFrame
 
 local RailDivider = Instance.new("Frame")
@@ -321,20 +322,20 @@ RailDivider.Position = UDim2.new(1, -1, 0, 0)
 RailDivider.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 RailDivider.BackgroundTransparency = 0.88
 RailDivider.BorderSizePixel = 0
-RailDivider.ZIndex = 4
-Rail.Parent = Rail
+RailDivider.ZIndex = 5
+RailDivider.Parent = Rail
 
 local NavTitle = Instance.new("TextLabel")
 NavTitle.Name = "NavTitle"
-NavTitle.Size = UDim2.new(1, -24, 0, 18)
-NavTitle.Position = UDim2.fromOffset(14, 16)
+NavTitle.Size = UDim2.new(1, -20, 0, 16)
+NavTitle.Position = UDim2.fromOffset(12, 12)
 NavTitle.BackgroundTransparency = 1
 NavTitle.Text = "INDEX"
 NavTitle.TextColor3 = Color3.fromRGB(130, 130, 138)
 NavTitle.TextSize = 10
 NavTitle.Font = Enum.Font.GothamBold
 NavTitle.TextXAlignment = Enum.TextXAlignment.Left
-NavTitle.ZIndex = 4
+NavTitle.ZIndex = 5
 NavTitle.Parent = Rail
 
 local TabButtons = {}
@@ -342,29 +343,29 @@ local TabButtons = {}
 local function createTabButton(tabKey, labelText, yOffset)
 	local btn = Instance.new("TextButton")
 	btn.Name = tabKey .. "Nav"
-	btn.Size = UDim2.new(1, -20, 0, 36)
-	btn.Position = UDim2.fromOffset(10, yOffset)
+	btn.Size = UDim2.new(1, -16, 0, 34)
+	btn.Position = UDim2.fromOffset(8, yOffset)
 	btn.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
-	btn.BackgroundTransparency = 0.2
+	btn.BackgroundTransparency = 0.15
 	btn.BorderSizePixel = 0
 	btn.Text = "   " .. labelText
 	btn.TextColor3 = Color3.fromRGB(215, 215, 222)
-	btn.TextSize = 12
+	btn.TextSize = 11
 	btn.Font = Enum.Font.GothamBold
 	btn.TextXAlignment = Enum.TextXAlignment.Left
 	btn.AutoButtonColor = false
-	btn.ZIndex = 4
+	btn.ZIndex = 5
 	btn.Parent = Rail
 	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
 
 	local indicator = Instance.new("Frame")
 	indicator.Name = "ActiveIndicator"
-	indicator.Size = UDim2.fromOffset(4, 16)
-	indicator.Position = UDim2.fromOffset(8, 10)
+	indicator.Size = UDim2.fromOffset(4, 14)
+	indicator.Position = UDim2.fromOffset(7, 10)
 	indicator.BackgroundColor3 = Color3.fromRGB(10, 10, 12)
 	indicator.BorderSizePixel = 0
 	indicator.Visible = false
-	indicator.ZIndex = 5
+	indicator.ZIndex = 6
 	indicator.Parent = btn
 	Instance.new("UICorner", indicator).CornerRadius = UDim.new(1, 0)
 
@@ -372,41 +373,46 @@ local function createTabButton(tabKey, labelText, yOffset)
 	return btn
 end
 
-local HomeNavButton = createTabButton("HOME", "HOME", 40)
-local MovementNavButton = createTabButton("MOVEMENT", "MOVEMENT", 82)
-local VisualsNavButton = createTabButton("VISUALS", "VISUALS", 124)
-local TrollNavButton = createTabButton("TROLL", "TROLL", 166)
+local HomeNavButton = createTabButton("HOME", "HOME", 34)
+local MovementNavButton = createTabButton("MOVEMENT", "MOVEMENT", 74)
+local VisualsNavButton = createTabButton("VISUALS", "VISUALS", 114)
+local TrollNavButton = createTabButton("TROLL", "TROLL", 154)
 
 local FooterInfo = Instance.new("TextLabel")
 FooterInfo.Name = "FooterInfo"
-FooterInfo.Size = UDim2.new(1, -24, 0, 42)
-FooterInfo.Position = UDim2.new(0, 12, 1, -54)
+FooterInfo.Size = UDim2.new(1, -20, 0, 34)
+FooterInfo.Position = UDim2.new(0, 10, 1, -42)
 FooterInfo.BackgroundTransparency = 1
-FooterInfo.Text = "BW EDITION\nTOGGLE: RIGHT SHIFT"
+FooterInfo.Text = "BW EDITION\nRIGHT SHIFT"
 FooterInfo.TextColor3 = Color3.fromRGB(145, 145, 152)
-FooterInfo.TextSize = 10
+FooterInfo.TextSize = 9
 FooterInfo.Font = Enum.Font.GothamMedium
 FooterInfo.TextXAlignment = Enum.TextXAlignment.Left
-FooterInfo.ZIndex = 4
+FooterInfo.ZIndex = 5
 FooterInfo.Parent = Rail
 
 -- Main Workspace Canvas
 local ContentArea = Instance.new("ScrollingFrame")
 ContentArea.Name = "ContentArea"
-ContentArea.Size = UDim2.new(1, -186, 1, -79)
-ContentArea.Position = UDim2.fromOffset(178, 71)
+ContentArea.Size = UDim2.new(1, -162, 1, -68)
+ContentArea.Position = UDim2.fromOffset(156, 62)
 ContentArea.BackgroundTransparency = 1
-ContentArea.ScrollBarThickness = 3
+ContentArea.BorderSizePixel = 0
+ContentArea.ScrollBarThickness = 4
 ContentArea.ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255)
 ContentArea.CanvasSize = UDim2.new(0, 0, 0, 0)
 ContentArea.AutomaticCanvasSize = Enum.AutomaticSize.Y
-ContentArea.ZIndex = 3
+ContentArea.ZIndex = 4
 ContentArea.Parent = MainFrame
 
 local ContentLayout = Instance.new("UIListLayout")
-ContentLayout.Padding = UDim.new(0, 10)
+ContentLayout.Padding = UDim.new(0, 8)
 ContentLayout.SortOrder = Enum.SortOrder.LayoutOrder
 ContentLayout.Parent = ContentArea
+
+local ContentPadding = Instance.new("UIPadding")
+ContentPadding.PaddingBottom = UDim.new(0, 12)
+ContentPadding.Parent = ContentArea
 
 -- Live search + tab filtering helper for elements inside ContentArea
 local function matchesSearchQuery(instanceObj, queryLower)
@@ -449,10 +455,11 @@ end
 
 local function setActiveTab(tabName)
 	State.ActiveTab = tabName
+	ContentArea.CanvasPosition = Vector2.new(0, 0)
 	for key, refs in pairs(TabButtons) do
 		local active = (key == tabName)
 		refs.Button.BackgroundColor3 = active and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(24, 24, 28)
-		refs.Button.BackgroundTransparency = active and 0 or 0.2
+		refs.Button.BackgroundTransparency = active and 0 or 0.15
 		refs.Button.TextColor3 = active and Color3.fromRGB(10, 10, 12) or Color3.fromRGB(215, 215, 222)
 		refs.Indicator.Visible = active
 	end
@@ -535,8 +542,8 @@ end
 -- Draggable Floating Toggle Button (Touch + Mouse) with Custom Logo
 local FloatingToggle = Instance.new("ImageButton")
 FloatingToggle.Name = "FloatingToggle"
-FloatingToggle.Size = UDim2.fromOffset(54, 54)
-FloatingToggle.Position = UDim2.new(0, 20, 0.5, -27)
+FloatingToggle.Size = UDim2.fromOffset(50, 50)
+FloatingToggle.Position = UDim2.new(0, 16, 0.5, -25)
 FloatingToggle.BackgroundColor3 = Color3.fromRGB(14, 14, 17)
 FloatingToggle.BorderSizePixel = 0
 FloatingToggle.Image = ResolvedBrandLogo
@@ -583,50 +590,50 @@ local function CreateToggleRow(titleText, defaultState, tabName, callback)
 	local Row = Instance.new("Frame")
 	Row.Name = titleText
 	Row:SetAttribute("Tab", tabName or "HOME")
-	Row.Size = UDim2.new(1, -12, 0, 44)
-	Row.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
-	Row.BackgroundTransparency = 0.18
+	Row.Size = UDim2.new(1, -10, 0, 42)
+	Row.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
+	Row.BackgroundTransparency = 0.12
 	Row.BorderSizePixel = 0
-	Row.ZIndex = 4
+	Row.ZIndex = 5
 	Row.Parent = ContentArea
 	Instance.new("UICorner", Row).CornerRadius = UDim.new(0, 8)
 
 	local Stroke = Instance.new("UIStroke", Row)
 	Stroke.Color = Color3.fromRGB(255, 255, 255)
-	Stroke.Transparency = 0.88
+	Stroke.Transparency = 0.85
 	Stroke.Thickness = 1
 
 	local Label = Instance.new("TextLabel", Row)
-	Label.Size = UDim2.new(1, -70, 1, 0)
-	Label.Position = UDim2.fromOffset(14, 0)
+	Label.Size = UDim2.new(1, -68, 1, 0)
+	Label.Position = UDim2.fromOffset(12, 0)
 	Label.BackgroundTransparency = 1
 	Label.Text = titleText
-	Label.TextColor3 = Color3.fromRGB(235, 235, 240)
+	Label.TextColor3 = Color3.fromRGB(240, 240, 245)
 	Label.Font = Enum.Font.GothamMedium
-	Label.TextSize = 13
+	Label.TextSize = 12
 	Label.TextXAlignment = Enum.TextXAlignment.Left
-	Label.ZIndex = 5
+	Label.ZIndex = 6
 
 	local Switch = Instance.new("TextButton", Row)
 	Switch.Size = UDim2.fromOffset(44, 22)
-	Switch.Position = UDim2.new(1, -54, 0.5, -11)
-	Switch.BackgroundColor3 = defaultState and Color3.fromRGB(240, 240, 245) or Color3.fromRGB(30, 30, 36)
+	Switch.Position = UDim2.new(1, -52, 0.5, -11)
+	Switch.BackgroundColor3 = defaultState and Color3.fromRGB(240, 240, 245) or Color3.fromRGB(32, 32, 38)
 	Switch.Text = ""
 	Switch.AutoButtonColor = false
-	Switch.ZIndex = 5
+	Switch.ZIndex = 6
 	Instance.new("UICorner", Switch).CornerRadius = UDim.new(1, 0)
 
 	local Knob = Instance.new("Frame", Switch)
 	Knob.Size = UDim2.fromOffset(16, 16)
 	Knob.Position = defaultState and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8)
 	Knob.BackgroundColor3 = defaultState and Color3.fromRGB(10, 10, 12) or Color3.fromRGB(180, 180, 190)
-	Knob.ZIndex = 6
+	Knob.ZIndex = 7
 	Instance.new("UICorner", Knob).CornerRadius = UDim.new(1, 0)
 
 	local isOn = defaultState
 	Switch.MouseButton1Click:Connect(function()
 		isOn = not isOn
-		Switch.BackgroundColor3 = isOn and Color3.fromRGB(240, 240, 245) or Color3.fromRGB(30, 30, 36)
+		Switch.BackgroundColor3 = isOn and Color3.fromRGB(240, 240, 245) or Color3.fromRGB(32, 32, 38)
 		Knob.BackgroundColor3 = isOn and Color3.fromRGB(10, 10, 12) or Color3.fromRGB(180, 180, 190)
 		Knob:TweenPosition(
 			isOn and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8),
@@ -640,49 +647,49 @@ local function CreateSliderRow(titleText, minVal, maxVal, step, defaultVal, tabN
 	local Row = Instance.new("Frame")
 	Row.Name = titleText
 	Row:SetAttribute("Tab", tabName or "HOME")
-	Row.Size = UDim2.new(1, -12, 0, 48)
-	Row.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
-	Row.BackgroundTransparency = 0.18
+	Row.Size = UDim2.new(1, -10, 0, 44)
+	Row.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
+	Row.BackgroundTransparency = 0.12
 	Row.BorderSizePixel = 0
-	Row.ZIndex = 4
+	Row.ZIndex = 5
 	Row.Parent = ContentArea
 	Instance.new("UICorner", Row).CornerRadius = UDim.new(0, 8)
 
 	local Stroke = Instance.new("UIStroke", Row)
 	Stroke.Color = Color3.fromRGB(255, 255, 255)
-	Stroke.Transparency = 0.88
+	Stroke.Transparency = 0.85
 	Stroke.Thickness = 1
 
 	local currentVal = defaultVal
 	local Label = Instance.new("TextLabel", Row)
-	Label.Size = UDim2.new(1, -110, 1, 0)
-	Label.Position = UDim2.fromOffset(14, 0)
+	Label.Size = UDim2.new(1, -100, 1, 0)
+	Label.Position = UDim2.fromOffset(12, 0)
 	Label.BackgroundTransparency = 1
 	Label.Text = titleText .. ": " .. tostring(currentVal)
-	Label.TextColor3 = Color3.fromRGB(235, 235, 240)
+	Label.TextColor3 = Color3.fromRGB(240, 240, 245)
 	Label.Font = Enum.Font.GothamMedium
-	Label.TextSize = 13
+	Label.TextSize = 12
 	Label.TextXAlignment = Enum.TextXAlignment.Left
-	Label.ZIndex = 5
+	Label.ZIndex = 6
 
 	local MinusBtn = Instance.new("TextButton", Row)
-	MinusBtn.Size = UDim2.fromOffset(30, 28)
-	MinusBtn.Position = UDim2.new(1, -78, 0.5, -14)
-	MinusBtn.BackgroundColor3 = Color3.fromRGB(28, 28, 34)
+	MinusBtn.Size = UDim2.fromOffset(28, 26)
+	MinusBtn.Position = UDim2.new(1, -72, 0.5, -13)
+	MinusBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 36)
 	MinusBtn.Text = "-"
 	MinusBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 	MinusBtn.Font = Enum.Font.GothamBold
-	MinusBtn.ZIndex = 5
+	MinusBtn.ZIndex = 6
 	Instance.new("UICorner", MinusBtn).CornerRadius = UDim.new(0, 6)
 
 	local PlusBtn = Instance.new("TextButton", Row)
-	PlusBtn.Size = UDim2.fromOffset(30, 28)
-	PlusBtn.Position = UDim2.new(1, -40, 0.5, -14)
+	PlusBtn.Size = UDim2.fromOffset(28, 26)
+	PlusBtn.Position = UDim2.new(1, -38, 0.5, -13)
 	PlusBtn.BackgroundColor3 = Color3.fromRGB(240, 240, 245)
 	PlusBtn.Text = "+"
 	PlusBtn.TextColor3 = Color3.fromRGB(10, 10, 12)
 	PlusBtn.Font = Enum.Font.GothamBold
-	PlusBtn.ZIndex = 5
+	PlusBtn.ZIndex = 6
 	Instance.new("UICorner", PlusBtn).CornerRadius = UDim.new(0, 6)
 
 	MinusBtn.MouseButton1Click:Connect(function()
@@ -702,39 +709,39 @@ local function CreateButtonRow(titleText, btnText, tabName, callback)
 	local Row = Instance.new("Frame")
 	Row.Name = titleText
 	Row:SetAttribute("Tab", tabName or "HOME")
-	Row.Size = UDim2.new(1, -12, 0, 44)
-	Row.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
-	Row.BackgroundTransparency = 0.18
+	Row.Size = UDim2.new(1, -10, 0, 42)
+	Row.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
+	Row.BackgroundTransparency = 0.12
 	Row.BorderSizePixel = 0
-	Row.ZIndex = 4
+	Row.ZIndex = 5
 	Row.Parent = ContentArea
 	Instance.new("UICorner", Row).CornerRadius = UDim.new(0, 8)
 
 	local Stroke = Instance.new("UIStroke", Row)
 	Stroke.Color = Color3.fromRGB(255, 255, 255)
-	Stroke.Transparency = 0.88
+	Stroke.Transparency = 0.85
 	Stroke.Thickness = 1
 
 	local Label = Instance.new("TextLabel", Row)
-	Label.Size = UDim2.new(1, -120, 1, 0)
-	Label.Position = UDim2.fromOffset(14, 0)
+	Label.Size = UDim2.new(1, -110, 1, 0)
+	Label.Position = UDim2.fromOffset(12, 0)
 	Label.BackgroundTransparency = 1
 	Label.Text = titleText
-	Label.TextColor3 = Color3.fromRGB(235, 235, 240)
+	Label.TextColor3 = Color3.fromRGB(240, 240, 245)
 	Label.Font = Enum.Font.GothamMedium
-	Label.TextSize = 13
+	Label.TextSize = 12
 	Label.TextXAlignment = Enum.TextXAlignment.Left
-	Label.ZIndex = 5
+	Label.ZIndex = 6
 
 	local ActionBtn = Instance.new("TextButton", Row)
-	ActionBtn.Size = UDim2.fromOffset(92, 28)
-	ActionBtn.Position = UDim2.new(1, -102, 0.5, -14)
+	ActionBtn.Size = UDim2.fromOffset(86, 26)
+	ActionBtn.Position = UDim2.new(1, -94, 0.5, -13)
 	ActionBtn.BackgroundColor3 = Color3.fromRGB(240, 240, 245)
 	ActionBtn.Text = btnText
 	ActionBtn.TextColor3 = Color3.fromRGB(10, 10, 12)
 	ActionBtn.Font = Enum.Font.GothamBold
 	ActionBtn.TextSize = 11
-	ActionBtn.ZIndex = 5
+	ActionBtn.ZIndex = 6
 	Instance.new("UICorner", ActionBtn).CornerRadius = UDim.new(0, 6)
 
 	ActionBtn.MouseButton1Click:Connect(callback)
@@ -744,34 +751,34 @@ local function CreateInputRow(titleText, placeholderText, defaultText, tabName, 
 	local Row = Instance.new("Frame")
 	Row.Name = titleText
 	Row:SetAttribute("Tab", tabName or "HOME")
-	Row.Size = UDim2.new(1, -12, 0, 44)
-	Row.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
-	Row.BackgroundTransparency = 0.18
+	Row.Size = UDim2.new(1, -10, 0, 42)
+	Row.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
+	Row.BackgroundTransparency = 0.12
 	Row.BorderSizePixel = 0
-	Row.ZIndex = 4
+	Row.ZIndex = 5
 	Row.Parent = ContentArea
 	Instance.new("UICorner", Row).CornerRadius = UDim.new(0, 8)
 
 	local Stroke = Instance.new("UIStroke", Row)
 	Stroke.Color = Color3.fromRGB(255, 255, 255)
-	Stroke.Transparency = 0.88
+	Stroke.Transparency = 0.85
 	Stroke.Thickness = 1
 
 	local Label = Instance.new("TextLabel", Row)
-	Label.Size = UDim2.new(1, -210, 1, 0)
-	Label.Position = UDim2.fromOffset(14, 0)
+	Label.Size = UDim2.new(1, -185, 1, 0)
+	Label.Position = UDim2.fromOffset(12, 0)
 	Label.BackgroundTransparency = 1
 	Label.Text = titleText
-	Label.TextColor3 = Color3.fromRGB(235, 235, 240)
+	Label.TextColor3 = Color3.fromRGB(240, 240, 245)
 	Label.Font = Enum.Font.GothamMedium
-	Label.TextSize = 13
+	Label.TextSize = 12
 	Label.TextXAlignment = Enum.TextXAlignment.Left
-	Label.ZIndex = 5
+	Label.ZIndex = 6
 
 	local InputBox = Instance.new("TextBox", Row)
-	InputBox.Size = UDim2.fromOffset(180, 28)
-	InputBox.Position = UDim2.new(1, -190, 0.5, -14)
-	InputBox.BackgroundColor3 = Color3.fromRGB(24, 24, 30)
+	InputBox.Size = UDim2.fromOffset(160, 26)
+	InputBox.Position = UDim2.new(1, -168, 0.5, -13)
+	InputBox.BackgroundColor3 = Color3.fromRGB(26, 26, 32)
 	InputBox.BorderSizePixel = 0
 	InputBox.ClearTextOnFocus = false
 	InputBox.PlaceholderText = placeholderText
@@ -780,7 +787,7 @@ local function CreateInputRow(titleText, placeholderText, defaultText, tabName, 
 	InputBox.TextColor3 = Color3.fromRGB(255, 255, 255)
 	InputBox.Font = Enum.Font.GothamMedium
 	InputBox.TextSize = 11
-	InputBox.ZIndex = 5
+	InputBox.ZIndex = 6
 	Instance.new("UICorner", InputBox).CornerRadius = UDim.new(0, 6)
 
 	local BoxStroke = Instance.new("UIStroke", InputBox)
@@ -801,41 +808,41 @@ local function CreateDropdownRow(titleText, getOptionsFn, tabName, callback)
 	local Row = Instance.new("Frame")
 	Row.Name = titleText
 	Row:SetAttribute("Tab", tabName or "HOME")
-	Row.Size = UDim2.new(1, -12, 0, 44)
-	Row.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
-	Row.BackgroundTransparency = 0.18
+	Row.Size = UDim2.new(1, -10, 0, 42)
+	Row.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
+	Row.BackgroundTransparency = 0.12
 	Row.BorderSizePixel = 0
-	Row.ZIndex = 4
+	Row.ZIndex = 5
 	Row.Parent = ContentArea
 	Instance.new("UICorner", Row).CornerRadius = UDim.new(0, 8)
 
 	local Stroke = Instance.new("UIStroke", Row)
 	Stroke.Color = Color3.fromRGB(255, 255, 255)
-	Stroke.Transparency = 0.88
+	Stroke.Transparency = 0.85
 	Stroke.Thickness = 1
 
 	local Label = Instance.new("TextLabel", Row)
-	Label.Size = UDim2.new(1, -210, 1, 0)
-	Label.Position = UDim2.fromOffset(14, 0)
+	Label.Size = UDim2.new(1, -185, 1, 0)
+	Label.Position = UDim2.fromOffset(12, 0)
 	Label.BackgroundTransparency = 1
 	Label.Text = titleText
-	Label.TextColor3 = Color3.fromRGB(235, 235, 240)
+	Label.TextColor3 = Color3.fromRGB(240, 240, 245)
 	Label.Font = Enum.Font.GothamMedium
-	Label.TextSize = 13
+	Label.TextSize = 12
 	Label.TextXAlignment = Enum.TextXAlignment.Left
-	Label.ZIndex = 5
+	Label.ZIndex = 6
 
 	local index = 0
 	local currentSelected = ""
 	local CycleBtn = Instance.new("TextButton", Row)
-	CycleBtn.Size = UDim2.fromOffset(180, 28)
-	CycleBtn.Position = UDim2.new(1, -190, 0.5, -14)
+	CycleBtn.Size = UDim2.fromOffset(160, 26)
+	CycleBtn.Position = UDim2.new(1, -168, 0.5, -13)
 	CycleBtn.BackgroundColor3 = Color3.fromRGB(240, 240, 245)
 	CycleBtn.Text = "NONE (TAP)"
 	CycleBtn.TextColor3 = Color3.fromRGB(10, 10, 12)
 	CycleBtn.Font = Enum.Font.GothamBold
 	CycleBtn.TextSize = 11
-	CycleBtn.ZIndex = 5
+	CycleBtn.ZIndex = 6
 	Instance.new("UICorner", CycleBtn).CornerRadius = UDim.new(0, 6)
 
 	local function refreshSelection()
