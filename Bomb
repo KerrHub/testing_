@@ -1,4 +1,4 @@
--- Kerr hub Black & White Aesthetic UI Design (Home & Movement Tabs + Auto Bomb Carrier in Target Player List + Accurate Auto Pass)
+-- Kerr hub Black & White Aesthetic UI Design (Home & Movement Tabs + Target Player List + Accurate Auto Pass)
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -33,7 +33,6 @@ local State = {
 	GodMode = false,
 	Spectating = false,
 	SelectedPlayerName = "",
-	AutoPickBombCarrier = false,
 	AutoCollect = false,
 	BombFilter = "bomb,tnt,c4,grenade,explosive,pass,hot,tick,it,tag",
 	ActiveTab = "HOME"
@@ -307,7 +306,7 @@ RailDivider.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 RailDivider.BackgroundTransparency = 0.88
 RailDivider.BorderSizePixel = 0
 RailDivider.ZIndex = 4
-Rail.Parent = Rail
+RailDivider.Parent = Rail
 
 local NavTitle = Instance.new("TextLabel")
 NavTitle.Name = "NavTitle"
@@ -850,11 +849,7 @@ local function CreateDropdownRow(titleText, getOptionsFn, tabName, callback)
 		Refresh = function()
 			local opts = getOptionsFn()
 			if typeof(opts) == "table" and #opts > 0 then
-				if State.SelectedPlayerName ~= "" and table.find(opts, State.SelectedPlayerName) then
-					currentSelected = State.SelectedPlayerName
-					index = table.find(opts, currentSelected) or 1
-					CycleBtn.Text = currentSelected
-				elseif not table.find(opts, currentSelected) then
+				if not table.find(opts, currentSelected) then
 					index = 1
 					currentSelected = tostring(opts[1])
 					CycleBtn.Text = currentSelected
@@ -876,7 +871,7 @@ local function CreateDropdownRow(titleText, getOptionsFn, tabName, callback)
 	}
 end
 
-local function CreatePlayerListRow(titleText, tabName, onSelectPlayer, onToggleAutoCarrier)
+local function CreatePlayerListRow(titleText, tabName, onSelectPlayer)
 	local Row = Instance.new("Frame")
 	Row.Name = titleText
 	Row:SetAttribute("Tab", tabName or "HOME")
@@ -894,7 +889,7 @@ local function CreatePlayerListRow(titleText, tabName, onSelectPlayer, onToggleA
 	Stroke.Thickness = 1
 
 	local Label = Instance.new("TextLabel", Row)
-	Label.Size = UDim2.new(1, -170, 0, 22)
+	Label.Size = UDim2.new(1, -24, 0, 22)
 	Label.Position = UDim2.fromOffset(14, 6)
 	Label.BackgroundTransparency = 1
 	Label.Text = titleText
@@ -903,24 +898,6 @@ local function CreatePlayerListRow(titleText, tabName, onSelectPlayer, onToggleA
 	Label.TextSize = 13
 	Label.TextXAlignment = Enum.TextXAlignment.Left
 	Label.ZIndex = 5
-
-	local AutoCarrierBtn = Instance.new("TextButton", Row)
-	AutoCarrierBtn.Name = "AutoCarrierToggle"
-	AutoCarrierBtn.Size = UDim2.fromOffset(142, 22)
-	AutoCarrierBtn.Position = UDim2.new(1, -154, 0, 6)
-	AutoCarrierBtn.BackgroundColor3 = State.AutoPickBombCarrier and Color3.fromRGB(240, 240, 245) or Color3.fromRGB(28, 28, 34)
-	AutoCarrierBtn.Text = State.AutoPickBombCarrier and "AUTO CARRIER: ON" or "AUTO CARRIER: OFF"
-	AutoCarrierBtn.TextColor3 = State.AutoPickBombCarrier and Color3.fromRGB(10, 10, 12) or Color3.fromRGB(215, 215, 222)
-	AutoCarrierBtn.Font = Enum.Font.GothamBold
-	AutoCarrierBtn.TextSize = 10
-	AutoCarrierBtn.AutoButtonColor = false
-	AutoCarrierBtn.ZIndex = 6
-	Instance.new("UICorner", AutoCarrierBtn).CornerRadius = UDim.new(0, 6)
-
-	local autoStroke = Instance.new("UIStroke", AutoCarrierBtn)
-	autoStroke.Color = Color3.fromRGB(255, 255, 255)
-	autoStroke.Transparency = State.AutoPickBombCarrier and 0.1 or 0.72
-	autoStroke.Thickness = 1
 
 	local ListScroll = Instance.new("ScrollingFrame", Row)
 	ListScroll.Name = "PlayerChips"
@@ -994,17 +971,6 @@ local function CreatePlayerListRow(titleText, tabName, onSelectPlayer, onToggleA
 			end)
 		end
 	end
-
-	AutoCarrierBtn.MouseButton1Click:Connect(function()
-		State.AutoPickBombCarrier = not State.AutoPickBombCarrier
-		AutoCarrierBtn.BackgroundColor3 = State.AutoPickBombCarrier and Color3.fromRGB(240, 240, 245) or Color3.fromRGB(28, 28, 34)
-		AutoCarrierBtn.Text = State.AutoPickBombCarrier and "AUTO CARRIER: ON" or "AUTO CARRIER: OFF"
-		AutoCarrierBtn.TextColor3 = State.AutoPickBombCarrier and Color3.fromRGB(10, 10, 12) or Color3.fromRGB(215, 215, 222)
-		autoStroke.Transparency = State.AutoPickBombCarrier and 0.1 or 0.72
-		if typeof(onToggleAutoCarrier) == "function" then
-			onToggleAutoCarrier(State.AutoPickBombCarrier)
-		end
-	end)
 
 	rebuildList()
 
@@ -1119,54 +1085,6 @@ local function getPlayerBombTool(plr)
 		end
 	end
 	return false, nil, nil
-end
-
-local function findBombCarrierPlayer()
-	local myRoot = getRoot(LocalPlayer.Character)
-	local bestPlr = nil
-	local bestDist = math.huge
-
-	for _, plr in ipairs(Players:GetPlayers()) do
-		if isValidLivingOtherPlayer(plr) then
-			local hasBomb = getPlayerBombTool(plr)
-			if hasBomb then
-				if not myRoot then
-					return plr
-				end
-				local r = getRoot(plr.Character)
-				local d = r and (r.Position - myRoot.Position).Magnitude or math.huge
-				if d < bestDist then
-					bestDist = d
-					bestPlr = plr
-				end
-			end
-		end
-	end
-
-	return bestPlr
-end
-
-local syncSpectateCamera
-local PlayerDropdown
-local PlayerListRow
-
-local function syncBombCarrierTarget()
-	if not State.AutoPickBombCarrier then
-		return
-	end
-	local carrier = findBombCarrierPlayer()
-	if carrier and State.SelectedPlayerName ~= carrier.Name then
-		State.SelectedPlayerName = carrier.Name
-		if PlayerDropdown and typeof(PlayerDropdown.Refresh) == "function" then
-			PlayerDropdown.Refresh()
-		end
-		if PlayerListRow and typeof(PlayerListRow.Refresh) == "function" then
-			PlayerListRow.Refresh()
-		end
-		if State.Spectating and typeof(syncSpectateCamera) == "function" then
-			syncSpectateCamera()
-		end
-	end
 end
 
 local function hasHeldOrBackpackItem()
@@ -1453,7 +1371,7 @@ local function runAutoCollect()
 	end
 end
 
-syncSpectateCamera = function()
+local function syncSpectateCamera()
 	local cam = workspace.CurrentCamera
 	if not cam then return end
 	if State.Spectating and State.SelectedPlayerName ~= "" then
@@ -1510,7 +1428,6 @@ end)
 CreateToggleRow("Auto target pass", false, "HOME", function(val)
 	State.AutoTargetPassBomb = val
 	if val then
-		syncBombCarrierTarget()
 		task.spawn(function()
 			passBombToOtherPlayer(true)
 		end)
@@ -1521,7 +1438,7 @@ CreateToggleRow("Return after pass", false, "HOME", function(val)
 	State.ReturnAfterPass = val
 end)
 
-PlayerDropdown = CreateDropdownRow("Target player", function()
+local PlayerDropdown = CreateDropdownRow("Target player", function()
 	local names = {}
 	for _, plr in ipairs(Players:GetPlayers()) do
 		if plr ~= LocalPlayer then
@@ -1532,25 +1449,15 @@ PlayerDropdown = CreateDropdownRow("Target player", function()
 	return names
 end, "HOME", function(selectedName)
 	State.SelectedPlayerName = selectedName
-	if PlayerListRow and typeof(PlayerListRow.Refresh) == "function" then
-		PlayerListRow.Refresh()
-	end
 	if State.Spectating then
 		syncSpectateCamera()
 	end
 end)
 
-PlayerListRow = CreatePlayerListRow("Target player list", "HOME", function(selectedName)
+local PlayerListRow = CreatePlayerListRow("Target player list", "HOME", function(selectedName)
 	State.SelectedPlayerName = selectedName
-	if PlayerDropdown and typeof(PlayerDropdown.Refresh) == "function" then
-		PlayerDropdown.Refresh()
-	end
 	if State.Spectating then
 		syncSpectateCamera()
-	end
-end, function(isEnabled)
-	if isEnabled then
-		syncBombCarrierTarget()
 	end
 end)
 
@@ -1639,7 +1546,6 @@ Players.PlayerAdded:Connect(function()
 	task.defer(function()
 		PlayerDropdown.Refresh()
 		PlayerListRow.Refresh()
-		syncBombCarrierTarget()
 	end)
 end)
 
@@ -1652,7 +1558,6 @@ Players.PlayerRemoving:Connect(function(removedPlr)
 	task.defer(function()
 		PlayerDropdown.Refresh()
 		PlayerListRow.Refresh()
-		syncBombCarrierTarget()
 	end)
 end)
 
@@ -1735,10 +1640,6 @@ RunService.RenderStepped:Connect(function()
 		if State.BhopEnabled then
 			triggerBhopIfGrounded()
 		end
-	end
-
-	if State.AutoPickBombCarrier then
-		syncBombCarrierTarget()
 	end
 
 	if State.Spectating then
