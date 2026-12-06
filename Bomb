@@ -1,4 +1,4 @@
--- Kerr hub Black & White Aesthetic UI Design (All Features Visible + No-Shake Auto Pass + Zero-Shake Fling + Skinny ESP)
+-- Kerr hub Black & White Aesthetic UI Design (Error-Safe Build + All Features Visible + No-Shake Auto Pass + Zero-Shake Fling + Skinny ESP)
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -7,7 +7,7 @@ local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local LocalPlayer = Players.LocalPlayer
+local LocalPlayer = Players.LocalPlayer or Players.PlayerAdded:Wait()
 
 -- Configuration
 local Config = {
@@ -48,7 +48,8 @@ local State = {
 local function ensureHubFolder()
 	if typeof(makefolder) == "function" then
 		pcall(function()
-			if not (typeof(isfolder) == "function" and isfolder(Config.FolderName)) then
+			local exists = (typeof(isfolder) == "function") and isfolder(Config.FolderName)
+			if not exists then
 				makefolder(Config.FolderName)
 			end
 		end)
@@ -59,17 +60,24 @@ ensureHubFolder()
 
 -- Resolve image URL to a custom asset when supported
 local function resolveImageUrl(url, fileName)
-	if not url or url == "" then
+	if typeof(url) ~= "string" or url == "" then
 		return ""
 	end
-	if typeof(getcustomasset) == "function" and typeof(writefile) == "function" and typeof(game.HttpGet) == "function" then
-		local filePath = Config.FolderName .. "/" .. fileName
+	if typeof(getcustomasset) == "function" and typeof(writefile) == "function" then
 		local ok, assetId = pcall(function()
-			local imageBytes = game:HttpGet(url)
+			local httpFn = game.HttpGet
+			if typeof(httpFn) ~= "function" then
+				return nil
+			end
+			local imageBytes = httpFn(game, url)
+			if typeof(imageBytes) ~= "string" or #imageBytes == 0 then
+				return nil
+			end
+			local filePath = Config.FolderName .. "/" .. fileName
 			writefile(filePath, imageBytes)
 			return getcustomasset(filePath)
 		end)
-		if ok and assetId then
+		if ok and typeof(assetId) == "string" and assetId ~= "" then
 			return assetId
 		end
 	end
@@ -91,16 +99,24 @@ local function getGuiParent()
 		return CoreGui
 	end)
 	if okCore and core then
-		return core
+		local testOk = pcall(function()
+			local f = Instance.new("Frame")
+			f.Parent = core
+			f:Destroy()
+		end)
+		if testOk then
+			return core
+		end
 	end
-	return LocalPlayer:WaitForChild("PlayerGui")
+	local pg = LocalPlayer:FindFirstChildOfClass("PlayerGui") or LocalPlayer:WaitForChild("PlayerGui")
+	return pg
 end
 
 -- Remove previous instance if re-executed
 local parentGui = getGuiParent()
 local existing = parentGui:FindFirstChild("KerrHubUI")
 if existing then
-	existing:Destroy()
+	pcall(function() existing:Destroy() end)
 end
 
 local ScreenGui = Instance.new("ScreenGui")
@@ -116,20 +132,22 @@ ESPContainer.Name = "ESPOverlay"
 ESPContainer.Parent = ScreenGui
 
 -- Responsive Panel Sizing (Fits both Mobile Landscape and Desktop cleanly)
-local camViewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(960, 560)
-local PANEL_WIDTH = math.clamp(math.floor(camViewport.X * 0.80), 540, 880)
-local PANEL_HEIGHT = math.clamp(math.floor(camViewport.Y * 0.80), 340, 540)
+local camNow = workspace.CurrentCamera
+local camViewport = (camNow and camNow.ViewportSize) or Vector2.new(960, 560)
+local PANEL_WIDTH = math.clamp(math.floor(camViewport.X * 0.82), 500, 880)
+local PANEL_HEIGHT = math.clamp(math.floor(camViewport.Y * 0.82), 320, 540)
 
 local MainFrame = Instance.new("Frame")
 MainFrame.Name = "MainFrame"
 MainFrame.Size = UDim2.fromOffset(PANEL_WIDTH, PANEL_HEIGHT)
 MainFrame.Position = UDim2.new(0.5, -math.floor(PANEL_WIDTH / 2), 0.5, -math.floor(PANEL_HEIGHT / 2))
 MainFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 12)
+MainFrame.BackgroundTransparency = 0
 MainFrame.BorderSizePixel = 0
 MainFrame.ClipsDescendants = true
 MainFrame.Active = true
 MainFrame.Visible = true
-MainFrame.ZIndex = 4
+MainFrame.ZIndex = 5
 MainFrame.Parent = ScreenGui
 
 local MainCorner = Instance.new("UICorner")
@@ -179,9 +197,9 @@ TopBar.Name = "TopBar"
 TopBar.Size = UDim2.new(1, 0, 0, 56)
 TopBar.Position = UDim2.fromOffset(0, 0)
 TopBar.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
-TopBar.BackgroundTransparency = 0.08
+TopBar.BackgroundTransparency = 0.05
 TopBar.BorderSizePixel = 0
-TopBar.ZIndex = 10
+TopBar.ZIndex = 12
 TopBar.Parent = MainFrame
 
 local TopDivider = Instance.new("Frame")
@@ -191,7 +209,7 @@ TopDivider.Position = UDim2.new(0, 0, 1, -1)
 TopDivider.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 TopDivider.BackgroundTransparency = 0.84
 TopDivider.BorderSizePixel = 0
-TopDivider.ZIndex = 11
+TopDivider.ZIndex = 13
 TopDivider.Parent = TopBar
 
 local BrandLogo = Instance.new("ImageLabel")
@@ -202,7 +220,7 @@ BrandLogo.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 BrandLogo.BorderSizePixel = 0
 BrandLogo.Image = ResolvedBrandLogo
 BrandLogo.ScaleType = Enum.ScaleType.Crop
-BrandLogo.ZIndex = 11
+BrandLogo.ZIndex = 13
 BrandLogo.Parent = TopBar
 
 local BrandLogoCorner = Instance.new("UICorner")
@@ -225,7 +243,7 @@ TitleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
 TitleLabel.TextSize = 15
 TitleLabel.Font = Enum.Font.GothamBold
 TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
-TitleLabel.ZIndex = 11
+TitleLabel.ZIndex = 13
 TitleLabel.Parent = TopBar
 
 local SubtitleLabel = Instance.new("TextLabel")
@@ -238,7 +256,7 @@ SubtitleLabel.TextColor3 = Color3.fromRGB(175, 175, 184)
 SubtitleLabel.TextSize = 10
 SubtitleLabel.Font = Enum.Font.GothamMedium
 SubtitleLabel.TextXAlignment = Enum.TextXAlignment.Left
-SubtitleLabel.ZIndex = 11
+SubtitleLabel.ZIndex = 13
 SubtitleLabel.Parent = TopBar
 
 -- Small Live Search Bar in Top-Right Corner (Left of Close Button)
@@ -257,7 +275,7 @@ SearchBox.TextColor3 = Color3.fromRGB(255, 255, 255)
 SearchBox.TextSize = 11
 SearchBox.Font = Enum.Font.GothamMedium
 SearchBox.TextXAlignment = Enum.TextXAlignment.Left
-SearchBox.ZIndex = 12
+SearchBox.ZIndex = 14
 SearchBox.Parent = TopBar
 
 local SearchCorner = Instance.new("UICorner")
@@ -288,7 +306,7 @@ CloseButton.TextColor3 = Color3.fromRGB(255, 255, 255)
 CloseButton.TextSize = 13
 CloseButton.Font = Enum.Font.GothamBold
 CloseButton.AutoButtonColor = true
-CloseButton.ZIndex = 12
+CloseButton.ZIndex = 14
 CloseButton.Parent = TopBar
 
 local CloseCorner = Instance.new("UICorner")
@@ -307,10 +325,10 @@ Rail.Name = "Rail"
 Rail.Size = UDim2.new(0, 152, 1, -56)
 Rail.Position = UDim2.fromOffset(0, 56)
 Rail.BackgroundColor3 = Color3.fromRGB(15, 15, 19)
-Rail.BackgroundTransparency = 0.08
+Rail.BackgroundTransparency = 0.05
 Rail.BorderSizePixel = 0
 Rail.Visible = true
-Rail.ZIndex = 9
+Rail.ZIndex = 12
 Rail.Parent = MainFrame
 
 local RailDivider = Instance.new("Frame")
@@ -320,7 +338,7 @@ RailDivider.Position = UDim2.new(1, -1, 0, 0)
 RailDivider.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 RailDivider.BackgroundTransparency = 0.84
 RailDivider.BorderSizePixel = 0
-RailDivider.ZIndex = 10
+RailDivider.ZIndex = 13
 Rail.Parent = Rail
 
 local NavTitle = Instance.new("TextLabel")
@@ -333,7 +351,7 @@ NavTitle.TextColor3 = Color3.fromRGB(150, 150, 160)
 NavTitle.TextSize = 10
 NavTitle.Font = Enum.Font.GothamBold
 NavTitle.TextXAlignment = Enum.TextXAlignment.Left
-NavTitle.ZIndex = 10
+NavTitle.ZIndex = 13
 NavTitle.Parent = Rail
 
 local TabButtons = {}
@@ -353,7 +371,7 @@ local function createTabButton(tabKey, labelText, yOffset)
 	btn.TextXAlignment = Enum.TextXAlignment.Left
 	btn.AutoButtonColor = false
 	btn.Visible = true
-	btn.ZIndex = 10
+	btn.ZIndex = 13
 	btn.Parent = Rail
 	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
 
@@ -364,7 +382,7 @@ local function createTabButton(tabKey, labelText, yOffset)
 	indicator.BackgroundColor3 = Color3.fromRGB(10, 10, 12)
 	indicator.BorderSizePixel = 0
 	indicator.Visible = false
-	indicator.ZIndex = 11
+	indicator.ZIndex = 14
 	indicator.Parent = btn
 	Instance.new("UICorner", indicator).CornerRadius = UDim.new(1, 0)
 
@@ -387,7 +405,7 @@ FooterInfo.TextColor3 = Color3.fromRGB(155, 155, 165)
 FooterInfo.TextSize = 9
 FooterInfo.Font = Enum.Font.GothamMedium
 FooterInfo.TextXAlignment = Enum.TextXAlignment.Left
-FooterInfo.ZIndex = 10
+FooterInfo.ZIndex = 13
 FooterInfo.Parent = Rail
 
 -- Main Workspace Canvas
@@ -399,21 +417,18 @@ ContentArea.BackgroundTransparency = 1
 ContentArea.BorderSizePixel = 0
 ContentArea.ScrollBarThickness = 4
 ContentArea.ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255)
-ContentArea.CanvasSize = UDim2.new(0, 0, 0, 0)
-ContentArea.AutomaticCanvasSize = Enum.AutomaticSize.Y
+ContentArea.CanvasSize = UDim2.fromOffset(0, 600)
+ContentArea.AutomaticCanvasSize = Enum.AutomaticSize.None
 ContentArea.ClipsDescendants = true
 ContentArea.Visible = true
-ContentArea.ZIndex = 9
+ContentArea.ZIndex = 12
 ContentArea.Parent = MainFrame
-
-local ContentLayout = Instance.new("UIListLayout")
-ContentLayout.Padding = UDim.new(0, 8)
-ContentLayout.SortOrder = Enum.SortOrder.LayoutOrder
-ContentLayout.Parent = ContentArea
 
 local ContentPadding = Instance.new("UIPadding")
 ContentPadding.PaddingBottom = UDim.new(0, 14)
 ContentPadding.Parent = ContentArea
+
+local RegisteredRows = {}
 
 -- Live search + tab filtering helper for elements inside ContentArea
 local function matchesSearchQuery(instanceObj, queryLower)
@@ -443,15 +458,28 @@ local function matchesSearchQuery(instanceObj, queryLower)
 	return false
 end
 
-local function filterContentElements()
+local function layoutVisibleRows()
 	local queryLower = string.lower((string.gsub(SearchBox.Text, "^%s*(.-)%s*$", "%1")))
-	for _, child in ipairs(ContentArea:GetChildren()) do
-		if child:IsA("GuiObject") then
-			local rowTab = child:GetAttribute("Tab") or "HOME"
+	local currentY = 0
+	local rowGap = 8
+	local availableWidth = math.max(240, ContentArea.AbsoluteSize.X - 10)
+
+	for _, entry in ipairs(RegisteredRows) do
+		local row = entry.Frame
+		if row and row.Parent then
+			local rowTab = entry.Tab or "HOME"
 			local matchesTab = (rowTab == State.ActiveTab) or (queryLower ~= "")
-			child.Visible = matchesTab and matchesSearchQuery(child, queryLower)
+			local isVisible = matchesTab and matchesSearchQuery(row, queryLower)
+			row.Visible = isVisible
+			if isVisible then
+				row.Size = UDim2.fromOffset(availableWidth, entry.Height)
+				row.Position = UDim2.fromOffset(0, currentY)
+				currentY += entry.Height + rowGap
+			end
 		end
 	end
+
+	ContentArea.CanvasSize = UDim2.fromOffset(0, math.max(PANEL_HEIGHT - 68, currentY + 18))
 end
 
 local function setActiveTab(tabName)
@@ -464,7 +492,7 @@ local function setActiveTab(tabName)
 		refs.Button.TextColor3 = active and Color3.fromRGB(10, 10, 12) or Color3.fromRGB(230, 230, 238)
 		refs.Indicator.Visible = active
 	end
-	filterContentElements()
+	layoutVisibleRows()
 end
 
 HomeNavButton.MouseButton1Click:Connect(function() setActiveTab("HOME") end)
@@ -480,13 +508,8 @@ SearchBox.FocusLost:Connect(function()
 	TweenService:Create(SearchStroke, TweenInfo.new(0.15), { Transparency = 0.65 }):Play()
 end)
 
-SearchBox:GetPropertyChangedSignal("Text"):Connect(filterContentElements)
-
-ContentArea.ChildAdded:Connect(function(child)
-	if child:IsA("GuiObject") then
-		task.defer(filterContentElements)
-	end
-end)
+SearchBox:GetPropertyChangedSignal("Text"):Connect(layoutVisibleRows)
+ContentArea:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutVisibleRows)
 
 -- Helper to make any GUI element draggable anywhere on screen (Touch + Mouse)
 local function makeDraggable(targetFrame, onTap)
@@ -587,22 +610,24 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 end)
 
 -- Monochrome UI Row Builders
-local rowOrderCounter = 0
-local function nextRowOrder()
-	rowOrderCounter += 1
-	return rowOrderCounter
+local function registerRow(rowFrame, tabName, height)
+	table.insert(RegisteredRows, {
+		Frame = rowFrame,
+		Tab = tabName or "HOME",
+		Height = height or 42
+	})
 end
 
 local function CreateToggleRow(titleText, defaultState, tabName, callback)
+	local rowHeight = 42
 	local Row = Instance.new("Frame")
 	Row.Name = titleText
 	Row:SetAttribute("Tab", tabName or "HOME")
-	Row.LayoutOrder = nextRowOrder()
-	Row.Size = UDim2.new(1, -10, 0, 42)
+	Row.Size = UDim2.new(1, -10, 0, rowHeight)
 	Row.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
 	Row.BackgroundTransparency = 0.06
 	Row.BorderSizePixel = 0
-	Row.ZIndex = 10
+	Row.ZIndex = 14
 	Row.Parent = ContentArea
 	Instance.new("UICorner", Row).CornerRadius = UDim.new(0, 8)
 
@@ -620,7 +645,7 @@ local function CreateToggleRow(titleText, defaultState, tabName, callback)
 	Label.Font = Enum.Font.GothamMedium
 	Label.TextSize = 12
 	Label.TextXAlignment = Enum.TextXAlignment.Left
-	Label.ZIndex = 11
+	Label.ZIndex = 15
 
 	local Switch = Instance.new("TextButton", Row)
 	Switch.Size = UDim2.fromOffset(44, 22)
@@ -628,14 +653,14 @@ local function CreateToggleRow(titleText, defaultState, tabName, callback)
 	Switch.BackgroundColor3 = defaultState and Color3.fromRGB(250, 250, 255) or Color3.fromRGB(40, 40, 48)
 	Switch.Text = ""
 	Switch.AutoButtonColor = false
-	Switch.ZIndex = 11
+	Switch.ZIndex = 15
 	Instance.new("UICorner", Switch).CornerRadius = UDim.new(1, 0)
 
 	local Knob = Instance.new("Frame", Switch)
 	Knob.Size = UDim2.fromOffset(16, 16)
 	Knob.Position = defaultState and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8)
 	Knob.BackgroundColor3 = defaultState and Color3.fromRGB(10, 10, 12) or Color3.fromRGB(190, 190, 200)
-	Knob.ZIndex = 12
+	Knob.ZIndex = 16
 	Instance.new("UICorner", Knob).CornerRadius = UDim.new(1, 0)
 
 	local isOn = defaultState
@@ -647,20 +672,24 @@ local function CreateToggleRow(titleText, defaultState, tabName, callback)
 			isOn and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8),
 			Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.15, true
 		)
-		callback(isOn)
+		if typeof(callback) == "function" then
+			callback(isOn)
+		end
 	end)
+
+	registerRow(Row, tabName, rowHeight)
 end
 
 local function CreateSliderRow(titleText, minVal, maxVal, step, defaultVal, tabName, callback)
+	local rowHeight = 44
 	local Row = Instance.new("Frame")
 	Row.Name = titleText
 	Row:SetAttribute("Tab", tabName or "HOME")
-	Row.LayoutOrder = nextRowOrder()
-	Row.Size = UDim2.new(1, -10, 0, 44)
+	Row.Size = UDim2.new(1, -10, 0, rowHeight)
 	Row.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
 	Row.BackgroundTransparency = 0.06
 	Row.BorderSizePixel = 0
-	Row.ZIndex = 10
+	Row.ZIndex = 14
 	Row.Parent = ContentArea
 	Instance.new("UICorner", Row).CornerRadius = UDim.new(0, 8)
 
@@ -679,7 +708,7 @@ local function CreateSliderRow(titleText, minVal, maxVal, step, defaultVal, tabN
 	Label.Font = Enum.Font.GothamMedium
 	Label.TextSize = 12
 	Label.TextXAlignment = Enum.TextXAlignment.Left
-	Label.ZIndex = 11
+	Label.ZIndex = 15
 
 	local MinusBtn = Instance.new("TextButton", Row)
 	MinusBtn.Size = UDim2.fromOffset(28, 26)
@@ -688,7 +717,7 @@ local function CreateSliderRow(titleText, minVal, maxVal, step, defaultVal, tabN
 	MinusBtn.Text = "-"
 	MinusBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 	MinusBtn.Font = Enum.Font.GothamBold
-	MinusBtn.ZIndex = 11
+	MinusBtn.ZIndex = 15
 	Instance.new("UICorner", MinusBtn).CornerRadius = UDim.new(0, 6)
 
 	local PlusBtn = Instance.new("TextButton", Row)
@@ -698,32 +727,38 @@ local function CreateSliderRow(titleText, minVal, maxVal, step, defaultVal, tabN
 	PlusBtn.Text = "+"
 	PlusBtn.TextColor3 = Color3.fromRGB(10, 10, 12)
 	PlusBtn.Font = Enum.Font.GothamBold
-	PlusBtn.ZIndex = 11
+	PlusBtn.ZIndex = 15
 	Instance.new("UICorner", PlusBtn).CornerRadius = UDim.new(0, 6)
 
 	MinusBtn.MouseButton1Click:Connect(function()
 		currentVal = math.max(minVal, currentVal - step)
 		Label.Text = titleText .. ": " .. tostring(currentVal)
-		callback(currentVal)
+		if typeof(callback) == "function" then
+			callback(currentVal)
+		end
 	end)
 
 	PlusBtn.MouseButton1Click:Connect(function()
 		currentVal = math.min(maxVal, currentVal + step)
 		Label.Text = titleText .. ": " .. tostring(currentVal)
-		callback(currentVal)
+		if typeof(callback) == "function" then
+			callback(currentVal)
+		end
 	end)
+
+	registerRow(Row, tabName, rowHeight)
 end
 
 local function CreateButtonRow(titleText, btnText, tabName, callback)
+	local rowHeight = 42
 	local Row = Instance.new("Frame")
 	Row.Name = titleText
 	Row:SetAttribute("Tab", tabName or "HOME")
-	Row.LayoutOrder = nextRowOrder()
-	Row.Size = UDim2.new(1, -10, 0, 42)
+	Row.Size = UDim2.new(1, -10, 0, rowHeight)
 	Row.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
 	Row.BackgroundTransparency = 0.06
 	Row.BorderSizePixel = 0
-	Row.ZIndex = 10
+	Row.ZIndex = 14
 	Row.Parent = ContentArea
 	Instance.new("UICorner", Row).CornerRadius = UDim.new(0, 8)
 
@@ -741,7 +776,7 @@ local function CreateButtonRow(titleText, btnText, tabName, callback)
 	Label.Font = Enum.Font.GothamMedium
 	Label.TextSize = 12
 	Label.TextXAlignment = Enum.TextXAlignment.Left
-	Label.ZIndex = 11
+	Label.ZIndex = 15
 
 	local ActionBtn = Instance.new("TextButton", Row)
 	ActionBtn.Size = UDim2.fromOffset(86, 26)
@@ -751,22 +786,28 @@ local function CreateButtonRow(titleText, btnText, tabName, callback)
 	ActionBtn.TextColor3 = Color3.fromRGB(10, 10, 12)
 	ActionBtn.Font = Enum.Font.GothamBold
 	ActionBtn.TextSize = 11
-	ActionBtn.ZIndex = 11
+	ActionBtn.ZIndex = 15
 	Instance.new("UICorner", ActionBtn).CornerRadius = UDim.new(0, 6)
 
-	ActionBtn.MouseButton1Click:Connect(callback)
+	ActionBtn.MouseButton1Click:Connect(function()
+		if typeof(callback) == "function" then
+			callback()
+		end
+	end)
+
+	registerRow(Row, tabName, rowHeight)
 end
 
 local function CreateDropdownRow(titleText, getOptionsFn, tabName, callback)
+	local rowHeight = 42
 	local Row = Instance.new("Frame")
 	Row.Name = titleText
 	Row:SetAttribute("Tab", tabName or "HOME")
-	Row.LayoutOrder = nextRowOrder()
-	Row.Size = UDim2.new(1, -10, 0, 42)
+	Row.Size = UDim2.new(1, -10, 0, rowHeight)
 	Row.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
 	Row.BackgroundTransparency = 0.06
 	Row.BorderSizePixel = 0
-	Row.ZIndex = 10
+	Row.ZIndex = 14
 	Row.Parent = ContentArea
 	Instance.new("UICorner", Row).CornerRadius = UDim.new(0, 8)
 
@@ -784,7 +825,7 @@ local function CreateDropdownRow(titleText, getOptionsFn, tabName, callback)
 	Label.Font = Enum.Font.GothamMedium
 	Label.TextSize = 12
 	Label.TextXAlignment = Enum.TextXAlignment.Left
-	Label.ZIndex = 11
+	Label.ZIndex = 15
 
 	local index = 0
 	local currentSelected = ""
@@ -796,7 +837,7 @@ local function CreateDropdownRow(titleText, getOptionsFn, tabName, callback)
 	CycleBtn.TextColor3 = Color3.fromRGB(10, 10, 12)
 	CycleBtn.Font = Enum.Font.GothamBold
 	CycleBtn.TextSize = 11
-	CycleBtn.ZIndex = 11
+	CycleBtn.ZIndex = 15
 	Instance.new("UICorner", CycleBtn).CornerRadius = UDim.new(0, 6)
 
 	local function refreshSelection()
@@ -818,6 +859,7 @@ local function CreateDropdownRow(titleText, getOptionsFn, tabName, callback)
 	end
 
 	CycleBtn.MouseButton1Click:Connect(refreshSelection)
+	registerRow(Row, tabName, rowHeight)
 
 	return {
 		SetValue = function(val)
@@ -855,15 +897,15 @@ local function CreateDropdownRow(titleText, getOptionsFn, tabName, callback)
 end
 
 local function CreatePlayerChipsRow(titleText, tabName, onSelectPlayer)
+	local rowHeight = 68
 	local Row = Instance.new("Frame")
 	Row.Name = titleText
 	Row:SetAttribute("Tab", tabName or "HOME")
-	Row.LayoutOrder = nextRowOrder()
-	Row.Size = UDim2.new(1, -10, 0, 68)
+	Row.Size = UDim2.new(1, -10, 0, rowHeight)
 	Row.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
 	Row.BackgroundTransparency = 0.06
 	Row.BorderSizePixel = 0
-	Row.ZIndex = 10
+	Row.ZIndex = 14
 	Row.Parent = ContentArea
 	Instance.new("UICorner", Row).CornerRadius = UDim.new(0, 8)
 
@@ -881,7 +923,7 @@ local function CreatePlayerChipsRow(titleText, tabName, onSelectPlayer)
 	Label.Font = Enum.Font.GothamMedium
 	Label.TextSize = 12
 	Label.TextXAlignment = Enum.TextXAlignment.Left
-	Label.ZIndex = 11
+	Label.ZIndex = 15
 
 	local ListScroll = Instance.new("ScrollingFrame", Row)
 	ListScroll.Name = "PlayerChips"
@@ -891,14 +933,9 @@ local function CreatePlayerChipsRow(titleText, tabName, onSelectPlayer)
 	ListScroll.BorderSizePixel = 0
 	ListScroll.ScrollBarThickness = 2
 	ListScroll.ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255)
-	ListScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
-	ListScroll.AutomaticCanvasSize = Enum.AutomaticSize.X
-	ListScroll.ZIndex = 11
-
-	local ListLayout = Instance.new("UIListLayout", ListScroll)
-	ListLayout.FillDirection = Enum.FillDirection.Horizontal
-	ListLayout.Padding = UDim.new(0, 6)
-	ListLayout.SortOrder = Enum.SortOrder.Name
+	ListScroll.CanvasSize = UDim2.fromOffset(400, 30)
+	ListScroll.AutomaticCanvasSize = Enum.AutomaticSize.None
+	ListScroll.ZIndex = 15
 
 	local function rebuildList()
 		for _, child in ipairs(ListScroll:GetChildren()) do
@@ -917,29 +954,34 @@ local function CreatePlayerChipsRow(titleText, tabName, onSelectPlayer)
 
 		if #others == 0 then
 			local emptyLbl = Instance.new("TextLabel", ListScroll)
-			emptyLbl.Size = UDim2.fromOffset(150, 26)
+			emptyLbl.Size = UDim2.fromOffset(160, 26)
+			emptyLbl.Position = UDim2.fromOffset(0, 2)
 			emptyLbl.BackgroundTransparency = 1
 			emptyLbl.Text = "NO OTHER PLAYERS"
 			emptyLbl.TextColor3 = Color3.fromRGB(150, 150, 160)
 			emptyLbl.Font = Enum.Font.GothamMedium
 			emptyLbl.TextSize = 11
 			emptyLbl.TextXAlignment = Enum.TextXAlignment.Left
-			emptyLbl.ZIndex = 12
+			emptyLbl.ZIndex = 16
+			ListScroll.CanvasSize = UDim2.fromOffset(170, 30)
 			return
 		end
 
+		local chipX = 0
 		for _, plrName in ipairs(others) do
 			local isSelected = (State.SelectedPlayerName == plrName)
+			local chipW = math.max(82, #plrName * 8 + 20)
 			local chip = Instance.new("TextButton", ListScroll)
 			chip.Name = plrName
-			chip.Size = UDim2.fromOffset(math.max(82, #plrName * 8 + 20), 26)
+			chip.Size = UDim2.fromOffset(chipW, 26)
+			chip.Position = UDim2.fromOffset(chipX, 2)
 			chip.BackgroundColor3 = isSelected and Color3.fromRGB(250, 250, 255) or Color3.fromRGB(36, 36, 44)
 			chip.Text = plrName
 			chip.TextColor3 = isSelected and Color3.fromRGB(10, 10, 12) or Color3.fromRGB(240, 240, 245)
 			chip.Font = Enum.Font.GothamBold
 			chip.TextSize = 11
 			chip.AutoButtonColor = false
-			chip.ZIndex = 12
+			chip.ZIndex = 16
 			Instance.new("UICorner", chip).CornerRadius = UDim.new(0, 6)
 
 			local chipStroke = Instance.new("UIStroke", chip)
@@ -954,10 +996,14 @@ local function CreatePlayerChipsRow(titleText, tabName, onSelectPlayer)
 				end
 				rebuildList()
 			end)
+
+			chipX += chipW + 6
 		end
+		ListScroll.CanvasSize = UDim2.fromOffset(math.max(200, chipX + 10), 30)
 	end
 
 	rebuildList()
+	registerRow(Row, tabName, rowHeight)
 
 	return {
 		Refresh = rebuildList
@@ -1339,8 +1385,8 @@ local ESPObjects = {}
 local function removePlayerESP(plr)
 	local entry = ESPObjects[plr]
 	if entry then
-		if entry.Box then entry.Box:Destroy() end
-		if entry.NameLabel then entry.NameLabel:Destroy() end
+		if entry.Box then pcall(function() entry.Box:Destroy() end) end
+		if entry.NameLabel then pcall(function() entry.NameLabel:Destroy() end) end
 		ESPObjects[plr] = nil
 	end
 end
@@ -1716,7 +1762,9 @@ CreateToggleRow("Spectate player", false, "HOME", function(val)
 end)
 
 CreateButtonRow("Rejoin", "REJOIN", "HOME", function()
-	TeleportService:Teleport(game.PlaceId, LocalPlayer)
+	pcall(function()
+		TeleportService:Teleport(game.PlaceId, LocalPlayer)
+	end)
 end)
 
 -- MOVEMENT TAB FEATURES
@@ -1804,7 +1852,10 @@ end)
 setActiveTab("HOME")
 task.defer(function()
 	setActiveTab("HOME")
-	filterContentElements()
+	layoutVisibleRows()
+end)
+task.delay(0.25, function()
+	layoutVisibleRows()
 end)
 
 Players.PlayerAdded:Connect(function()
