@@ -1,4 +1,4 @@
--- Kerr hub Black & White Aesthetic UI Design (Error-Safe Build + All Features Visible + No-Shake Auto Pass + Zero-Shake Fling + Skinny ESP)
+-- Kerr hub Black & White Aesthetic UI Design (Guaranteed Render + No-Shake Auto Pass + Zero-Shake Fling + Skinny ESP)
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -9,7 +9,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local LocalPlayer = Players.LocalPlayer or Players.PlayerAdded:Wait()
 
--- Configuration
 local Config = {
 	FolderName = "Kerr hub",
 	HubName = "Kerr hub",
@@ -19,7 +18,6 @@ local Config = {
 	BackgroundTransparency = 0.78,
 }
 
--- Feature State Management
 local State = {
 	AutoPassBomb = false,
 	AutoTargetPassBomb = false,
@@ -44,7 +42,6 @@ local State = {
 	ActiveTab = "HOME"
 }
 
--- Safe folder creation helper
 local function ensureHubFolder()
 	if typeof(makefolder) == "function" then
 		pcall(function()
@@ -58,7 +55,6 @@ end
 
 ensureHubFolder()
 
--- Resolve image URL to a custom asset when supported
 local function resolveImageUrl(url, fileName)
 	if typeof(url) ~= "string" or url == "" then
 		return ""
@@ -87,32 +83,28 @@ end
 local ResolvedBrandLogo = resolveImageUrl(Config.LogoUrl, "kerr_hub_logo.jpeg")
 local ResolvedBackground = resolveImageUrl(Config.BackgroundUrl, "kerr_hub_bg.jpeg")
 
--- Safe GUI parent helper
 local function getGuiParent()
+	local pg = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if not pg then
+		local okPg, waitedPg = pcall(function()
+			return LocalPlayer:WaitForChild("PlayerGui", 5)
+		end)
+		if okPg and waitedPg then
+			pg = waitedPg
+		end
+	end
+	if pg then
+		return pg
+	end
 	if typeof(gethui) == "function" then
 		local ok, hui = pcall(gethui)
 		if ok and hui then
 			return hui
 		end
 	end
-	local okCore, core = pcall(function()
-		return CoreGui
-	end)
-	if okCore and core then
-		local testOk = pcall(function()
-			local f = Instance.new("Frame")
-			f.Parent = core
-			f:Destroy()
-		end)
-		if testOk then
-			return core
-		end
-	end
-	local pg = LocalPlayer:FindFirstChildOfClass("PlayerGui") or LocalPlayer:WaitForChild("PlayerGui")
-	return pg
+	return CoreGui
 end
 
--- Remove previous instance if re-executed
 local parentGui = getGuiParent()
 local existing = parentGui:FindFirstChild("KerrHubUI")
 if existing then
@@ -121,17 +113,17 @@ end
 
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "KerrHubUI"
+ScreenGui.Enabled = true
+ScreenGui.DisplayOrder = 999999
 ScreenGui.ResetOnSpawn = false
 ScreenGui.IgnoreGuiInset = true
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.Parent = parentGui
 
--- Dedicated ESP Overlay Container (Always behind MainFrame)
 local ESPContainer = Instance.new("Folder")
 ESPContainer.Name = "ESPOverlay"
 ESPContainer.Parent = ScreenGui
 
--- Responsive Panel Sizing (Fits both Mobile Landscape and Desktop cleanly)
 local camNow = workspace.CurrentCamera
 local camViewport = (camNow and camNow.ViewportSize) or Vector2.new(960, 560)
 local PANEL_WIDTH = math.clamp(math.floor(camViewport.X * 0.82), 500, 880)
@@ -160,7 +152,6 @@ MainStroke.Transparency = 0.72
 MainStroke.Thickness = 1
 MainStroke.Parent = MainFrame
 
--- Custom Background Layer
 local BackgroundImage = Instance.new("ImageLabel")
 BackgroundImage.Name = "BackgroundImage"
 BackgroundImage.Size = UDim2.fromScale(1, 1)
@@ -191,7 +182,6 @@ local TintCorner = Instance.new("UICorner")
 TintCorner.CornerRadius = UDim.new(0, 14)
 TintCorner.Parent = BackgroundTint
 
--- Top Minimalist Header Bar
 local TopBar = Instance.new("Frame")
 TopBar.Name = "TopBar"
 TopBar.Size = UDim2.new(1, 0, 0, 56)
@@ -259,7 +249,6 @@ SubtitleLabel.TextXAlignment = Enum.TextXAlignment.Left
 SubtitleLabel.ZIndex = 13
 SubtitleLabel.Parent = TopBar
 
--- Small Live Search Bar in Top-Right Corner (Left of Close Button)
 local SearchBox = Instance.new("TextBox")
 SearchBox.Name = "SearchBox"
 SearchBox.Size = UDim2.fromOffset(165, 30)
@@ -293,7 +282,6 @@ SearchPadding.PaddingLeft = UDim.new(0, 10)
 SearchPadding.PaddingRight = UDim.new(0, 10)
 SearchPadding.Parent = SearchBox
 
--- Close ("X") Button in Top Header
 local CloseButton = Instance.new("TextButton")
 CloseButton.Name = "CloseButton"
 CloseButton.Size = UDim2.fromOffset(30, 30)
@@ -319,7 +307,6 @@ CloseStroke.Transparency = 0.65
 CloseStroke.Thickness = 1
 CloseStroke.Parent = CloseButton
 
--- Left Slim Monochrome Rail (Home, Movement, Visuals, Troll Tabs)
 local Rail = Instance.new("Frame")
 Rail.Name = "Rail"
 Rail.Size = UDim2.new(0, 152, 1, -56)
@@ -408,7 +395,6 @@ FooterInfo.TextXAlignment = Enum.TextXAlignment.Left
 FooterInfo.ZIndex = 13
 FooterInfo.Parent = Rail
 
--- Main Workspace Canvas
 local ContentArea = Instance.new("ScrollingFrame")
 ContentArea.Name = "ContentArea"
 ContentArea.Size = UDim2.new(1, -166, 1, -68)
@@ -430,7 +416,6 @@ ContentPadding.Parent = ContentArea
 
 local RegisteredRows = {}
 
--- Live search + tab filtering helper for elements inside ContentArea
 local function matchesSearchQuery(instanceObj, queryLower)
 	if queryLower == "" then
 		return true
@@ -511,7 +496,6 @@ end)
 SearchBox:GetPropertyChangedSignal("Text"):Connect(layoutVisibleRows)
 ContentArea:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutVisibleRows)
 
--- Helper to make any GUI element draggable anywhere on screen (Touch + Mouse)
 local function makeDraggable(targetFrame, onTap)
 	local dragging = false
 	local activeInput = nil
@@ -533,7 +517,7 @@ local function makeDraggable(targetFrame, onTap)
 	end)
 
 	targetFrame.InputChanged:Connect(function(input)
-		if dragging and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType.MouseMovement) then
+		if dragging and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseMovement) then
 			activeInput = input
 		end
 	end)
@@ -563,7 +547,6 @@ local function makeDraggable(targetFrame, onTap)
 	end)
 end
 
--- Draggable Floating Toggle Button (Touch + Mouse) with Custom Logo
 local FloatingToggle = Instance.new("ImageButton")
 FloatingToggle.Name = "FloatingToggle"
 FloatingToggle.Size = UDim2.fromOffset(50, 50)
@@ -602,14 +585,12 @@ makeDraggable(FloatingToggle, function()
 	setHubVisible(not MainFrame.Visible)
 end)
 
--- Toggle visibility with RightShift
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if not gameProcessed and input.KeyCode == Enum.KeyCode.RightShift then
 		setHubVisible(not MainFrame.Visible)
 	end
 end)
 
--- Monochrome UI Row Builders
 local function registerRow(rowFrame, tabName, height)
 	table.insert(RegisteredRows, {
 		Frame = rowFrame,
@@ -1010,9 +991,6 @@ local function CreatePlayerChipsRow(titleText, tabName, onSelectPlayer)
 	}
 end
 
----------------------------------------------------------------------
--- FEATURE RUNTIME HELPERS
----------------------------------------------------------------------
 local lastBhopJumpTime = 0
 local isPassingBomb = false
 local passLockStartedAt = 0
@@ -1229,7 +1207,6 @@ local function tryFirePassRemotes(targetPlr, bombTool)
 	end
 end
 
--- No-shake, high-reliability bomb pass
 local function passBombToOtherPlayer(preferSelectedTarget)
 	if isPassingBomb then
 		if os.clock() - passLockStartedAt > 0.6 then
@@ -1377,9 +1354,6 @@ local function syncSpectateCamera()
 	end
 end
 
----------------------------------------------------------------------
--- SKINNY ESP ENGINE
----------------------------------------------------------------------
 local ESPObjects = {}
 
 local function removePlayerESP(plr)
@@ -1481,9 +1455,6 @@ local function updateSkinnyESP()
 	end
 end
 
----------------------------------------------------------------------
--- ZERO-SHAKE TROLLING & FLING ENGINE (LinearVelocity + AngularVelocity)
----------------------------------------------------------------------
 local orbitAngle = 0
 
 local function setCharacterCollisions(char, canCollide)
@@ -1680,11 +1651,6 @@ local function updateTrollLoop(dt)
 	end
 end
 
----------------------------------------------------------------------
--- REGISTERING FEATURES UNDER HOME, MOVEMENT, VISUALS, TROLL TABS
----------------------------------------------------------------------
-
--- HOME TAB FEATURES
 CreateButtonRow("Pass bomb", "PASS", "HOME", function()
 	task.spawn(function()
 		passBombToOtherPlayer(false)
@@ -1767,7 +1733,6 @@ CreateButtonRow("Rejoin", "REJOIN", "HOME", function()
 	end)
 end)
 
--- MOVEMENT TAB FEATURES
 CreateSliderRow("Walk speed", 16, 120, 8, 16, "MOVEMENT", function(val)
 	State.WalkSpeed = val
 	local hum = getHumanoid(LocalPlayer.Character)
@@ -1811,7 +1776,6 @@ CreateToggleRow("God mode", false, "MOVEMENT", function(val)
 	end
 end)
 
--- VISUALS TAB FEATURES (SKINNY ESP)
 CreateToggleRow("ESP", false, "VISUALS", function(val)
 	State.ESP = val
 end)
@@ -1820,7 +1784,6 @@ CreateToggleRow("ESP names & distance", true, "VISUALS", function(val)
 	State.ESPNames = val
 end)
 
--- TROLL TAB FEATURES
 CreateButtonRow("Fling target player", "FLING", "TROLL", function()
 	flingTargetOnce()
 end)
@@ -1848,7 +1811,6 @@ CreateToggleRow("Spin character", false, "TROLL", function(val)
 	State.SpinCharacter = val
 end)
 
--- Default active tab + forced visibility sync
 setActiveTab("HOME")
 task.defer(function()
 	setActiveTab("HOME")
@@ -1878,9 +1840,6 @@ Players.PlayerRemoving:Connect(function(removedPlr)
 	end)
 end)
 
----------------------------------------------------------------------
--- RUNTIME LOOPS & EVENT LISTENERS
----------------------------------------------------------------------
 UserInputService.JumpRequest:Connect(function()
 	if not State.InfJump then return end
 	local hum = getHumanoid(LocalPlayer.Character)
