@@ -1,4 +1,4 @@
--- Kerr hub Black & White Aesthetic UI Design (Home & Movement Tabs + Auto Bomb Carrier in Target Player List + Accurate Auto Pass)
+-- Kerr hub Black & White Aesthetic UI Design (Updated Fling + All Features Working)
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -25,6 +25,9 @@ local State = {
 	AutoPassBomb = false,
 	AutoTargetPassBomb = false,
 	ReturnAfterPass = false,
+	AutoSelectBombHolder = false,
+	AutoDodgeBomb = false,
+	DodgeDistance = 18,
 	WalkSpeed = 16,
 	JumpPower = 50,
 	InfJump = false,
@@ -33,9 +36,15 @@ local State = {
 	GodMode = false,
 	Spectating = false,
 	SelectedPlayerName = "",
-	AutoPickBombCarrier = false,
 	AutoCollect = false,
 	BombFilter = "bomb,tnt,c4,grenade,explosive,pass,hot,tick,it,tag",
+	BoxesESP = false,
+	BombHolderESP = false,
+	ESPNames = true,
+	AutoFlingTarget = false,
+	OrbitTarget = false,
+	FollowTarget = false,
+	SpinCharacter = false,
 	ActiveTab = "HOME"
 }
 
@@ -105,6 +114,11 @@ ScreenGui.IgnoreGuiInset = true
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.Parent = parentGui
 
+-- Dedicated ESP Overlay Container (Always behind MainFrame)
+local ESPContainer = Instance.new("Folder")
+ESPContainer.Name = "ESPOverlay"
+ESPContainer.Parent = ScreenGui
+
 -- Main Window (Obsidian & Crisp Ivory Aesthetic - Expanded Panel Size)
 local PANEL_WIDTH = 960
 local PANEL_HEIGHT = 560
@@ -117,6 +131,7 @@ MainFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 12)
 MainFrame.BorderSizePixel = 0
 MainFrame.ClipsDescendants = true
 MainFrame.Active = true
+MainFrame.ZIndex = 2
 MainFrame.Parent = ScreenGui
 
 local MainCorner = Instance.new("UICorner")
@@ -288,7 +303,7 @@ CloseStroke.Transparency = 0.72
 CloseStroke.Thickness = 1
 CloseStroke.Parent = CloseButton
 
--- Left Slim Monochrome Rail (Home & Movement Tabs)
+-- Left Slim Monochrome Rail (Home, Movement, Visuals, Troll Tabs)
 local Rail = Instance.new("Frame")
 Rail.Name = "Rail"
 Rail.Size = UDim2.new(0, 168, 1, -63)
@@ -322,9 +337,11 @@ NavTitle.TextXAlignment = Enum.TextXAlignment.Left
 NavTitle.ZIndex = 4
 NavTitle.Parent = Rail
 
-local function createTabButton(name, labelText, yOffset)
+local TabButtons = {}
+
+local function createTabButton(tabKey, labelText, yOffset)
 	local btn = Instance.new("TextButton")
-	btn.Name = name
+	btn.Name = tabKey .. "Nav"
 	btn.Size = UDim2.new(1, -20, 0, 36)
 	btn.Position = UDim2.fromOffset(10, yOffset)
 	btn.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
@@ -351,11 +368,14 @@ local function createTabButton(name, labelText, yOffset)
 	indicator.Parent = btn
 	Instance.new("UICorner", indicator).CornerRadius = UDim.new(1, 0)
 
-	return btn, indicator
+	TabButtons[tabKey] = { Button = btn, Indicator = indicator }
+	return btn
 end
 
-local HomeNavButton, HomeIndicator = createTabButton("HomeNav", "HOME", 40)
-local MovementNavButton, MovementIndicator = createTabButton("MovementNav", "MOVEMENT", 84)
+local HomeNavButton = createTabButton("HOME", "HOME", 40)
+local MovementNavButton = createTabButton("MOVEMENT", "MOVEMENT", 82)
+local VisualsNavButton = createTabButton("VISUALS", "VISUALS", 124)
+local TrollNavButton = createTabButton("TROLL", "TROLL", 166)
 
 local FooterInfo = Instance.new("TextLabel")
 FooterInfo.Name = "FooterInfo"
@@ -429,28 +449,20 @@ end
 
 local function setActiveTab(tabName)
 	State.ActiveTab = tabName
-	local isHome = (tabName == "HOME")
-
-	HomeNavButton.BackgroundColor3 = isHome and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(24, 24, 28)
-	HomeNavButton.BackgroundTransparency = isHome and 0 or 0.2
-	HomeNavButton.TextColor3 = isHome and Color3.fromRGB(10, 10, 12) or Color3.fromRGB(215, 215, 222)
-	HomeIndicator.Visible = isHome
-
-	MovementNavButton.BackgroundColor3 = (not isHome) and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(24, 24, 28)
-	MovementNavButton.BackgroundTransparency = (not isHome) and 0 or 0.2
-	MovementNavButton.TextColor3 = (not isHome) and Color3.fromRGB(10, 10, 12) or Color3.fromRGB(215, 215, 222)
-	MovementIndicator.Visible = not isHome
-
+	for key, refs in pairs(TabButtons) do
+		local active = (key == tabName)
+		refs.Button.BackgroundColor3 = active and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(24, 24, 28)
+		refs.Button.BackgroundTransparency = active and 0 or 0.2
+		refs.Button.TextColor3 = active and Color3.fromRGB(10, 10, 12) or Color3.fromRGB(215, 215, 222)
+		refs.Indicator.Visible = active
+	end
 	filterContentElements()
 end
 
-HomeNavButton.MouseButton1Click:Connect(function()
-	setActiveTab("HOME")
-end)
-
-MovementNavButton.MouseButton1Click:Connect(function()
-	setActiveTab("MOVEMENT")
-end)
+HomeNavButton.MouseButton1Click:Connect(function() setActiveTab("HOME") end)
+MovementNavButton.MouseButton1Click:Connect(function() setActiveTab("MOVEMENT") end)
+VisualsNavButton.MouseButton1Click:Connect(function() setActiveTab("VISUALS") end)
+TrollNavButton.MouseButton1Click:Connect(function() setActiveTab("TROLL") end)
 
 SearchBox.Focused:Connect(function()
 	TweenService:Create(SearchStroke, TweenInfo.new(0.15), { Transparency = 0.25 }):Play()
@@ -847,14 +859,19 @@ local function CreateDropdownRow(titleText, getOptionsFn, tabName, callback)
 	CycleBtn.MouseButton1Click:Connect(refreshSelection)
 
 	return {
+		SetValue = function(val)
+			currentSelected = tostring(val or "")
+			CycleBtn.Text = (currentSelected ~= "" and currentSelected or "NONE")
+		end,
 		Refresh = function()
 			local opts = getOptionsFn()
 			if typeof(opts) == "table" and #opts > 0 then
 				if State.SelectedPlayerName ~= "" and table.find(opts, State.SelectedPlayerName) then
 					currentSelected = State.SelectedPlayerName
-					index = table.find(opts, currentSelected) or 1
 					CycleBtn.Text = currentSelected
-				elseif not table.find(opts, currentSelected) then
+					return
+				end
+				if not table.find(opts, currentSelected) then
 					index = 1
 					currentSelected = tostring(opts[1])
 					CycleBtn.Text = currentSelected
@@ -876,148 +893,12 @@ local function CreateDropdownRow(titleText, getOptionsFn, tabName, callback)
 	}
 end
 
-local function CreatePlayerListRow(titleText, tabName, onSelectPlayer, onToggleAutoCarrier)
-	local Row = Instance.new("Frame")
-	Row.Name = titleText
-	Row:SetAttribute("Tab", tabName or "HOME")
-	Row.Size = UDim2.new(1, -12, 0, 74)
-	Row.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
-	Row.BackgroundTransparency = 0.18
-	Row.BorderSizePixel = 0
-	Row.ZIndex = 4
-	Row.Parent = ContentArea
-	Instance.new("UICorner", Row).CornerRadius = UDim.new(0, 8)
-
-	local Stroke = Instance.new("UIStroke", Row)
-	Stroke.Color = Color3.fromRGB(255, 255, 255)
-	Stroke.Transparency = 0.88
-	Stroke.Thickness = 1
-
-	local Label = Instance.new("TextLabel", Row)
-	Label.Size = UDim2.new(1, -170, 0, 22)
-	Label.Position = UDim2.fromOffset(14, 6)
-	Label.BackgroundTransparency = 1
-	Label.Text = titleText
-	Label.TextColor3 = Color3.fromRGB(235, 235, 240)
-	Label.Font = Enum.Font.GothamMedium
-	Label.TextSize = 13
-	Label.TextXAlignment = Enum.TextXAlignment.Left
-	Label.ZIndex = 5
-
-	local AutoCarrierBtn = Instance.new("TextButton", Row)
-	AutoCarrierBtn.Name = "AutoCarrierToggle"
-	AutoCarrierBtn.Size = UDim2.fromOffset(142, 22)
-	AutoCarrierBtn.Position = UDim2.new(1, -154, 0, 6)
-	AutoCarrierBtn.BackgroundColor3 = State.AutoPickBombCarrier and Color3.fromRGB(240, 240, 245) or Color3.fromRGB(28, 28, 34)
-	AutoCarrierBtn.Text = State.AutoPickBombCarrier and "AUTO CARRIER: ON" or "AUTO CARRIER: OFF"
-	AutoCarrierBtn.TextColor3 = State.AutoPickBombCarrier and Color3.fromRGB(10, 10, 12) or Color3.fromRGB(215, 215, 222)
-	AutoCarrierBtn.Font = Enum.Font.GothamBold
-	AutoCarrierBtn.TextSize = 10
-	AutoCarrierBtn.AutoButtonColor = false
-	AutoCarrierBtn.ZIndex = 6
-	Instance.new("UICorner", AutoCarrierBtn).CornerRadius = UDim.new(0, 6)
-
-	local autoStroke = Instance.new("UIStroke", AutoCarrierBtn)
-	autoStroke.Color = Color3.fromRGB(255, 255, 255)
-	autoStroke.Transparency = State.AutoPickBombCarrier and 0.1 or 0.72
-	autoStroke.Thickness = 1
-
-	local ListScroll = Instance.new("ScrollingFrame", Row)
-	ListScroll.Name = "PlayerChips"
-	ListScroll.Size = UDim2.new(1, -24, 0, 32)
-	ListScroll.Position = UDim2.fromOffset(12, 34)
-	ListScroll.BackgroundTransparency = 1
-	ListScroll.ScrollBarThickness = 2
-	ListScroll.ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255)
-	ListScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
-	ListScroll.AutomaticCanvasSize = Enum.AutomaticSize.X
-	ListScroll.ZIndex = 5
-
-	local ListLayout = Instance.new("UIListLayout", ListScroll)
-	ListLayout.FillDirection = Enum.FillDirection.Horizontal
-	ListLayout.Padding = UDim.new(0, 6)
-	ListLayout.SortOrder = Enum.SortOrder.Name
-
-	local function rebuildList()
-		for _, child in ipairs(ListScroll:GetChildren()) do
-			if child:IsA("TextButton") or child:IsA("TextLabel") then
-				child:Destroy()
-			end
-		end
-
-		local others = {}
-		for _, plr in ipairs(Players:GetPlayers()) do
-			if plr ~= LocalPlayer then
-				table.insert(others, plr.Name)
-			end
-		end
-		table.sort(others)
-
-		if #others == 0 then
-			local emptyLbl = Instance.new("TextLabel", ListScroll)
-			emptyLbl.Size = UDim2.fromOffset(140, 28)
-			emptyLbl.BackgroundTransparency = 1
-			emptyLbl.Text = "NO OTHER PLAYERS"
-			emptyLbl.TextColor3 = Color3.fromRGB(140, 140, 150)
-			emptyLbl.Font = Enum.Font.GothamMedium
-			emptyLbl.TextSize = 11
-			emptyLbl.TextXAlignment = Enum.TextXAlignment.Left
-			emptyLbl.ZIndex = 6
-			return
-		end
-
-		for _, plrName in ipairs(others) do
-			local isSelected = (State.SelectedPlayerName == plrName)
-			local chip = Instance.new("TextButton", ListScroll)
-			chip.Name = plrName
-			chip.Size = UDim2.fromOffset(math.max(88, #plrName * 8 + 24), 28)
-			chip.BackgroundColor3 = isSelected and Color3.fromRGB(240, 240, 245) or Color3.fromRGB(26, 26, 32)
-			chip.Text = plrName
-			chip.TextColor3 = isSelected and Color3.fromRGB(10, 10, 12) or Color3.fromRGB(235, 235, 240)
-			chip.Font = Enum.Font.GothamBold
-			chip.TextSize = 11
-			chip.AutoButtonColor = false
-			chip.ZIndex = 6
-			Instance.new("UICorner", chip).CornerRadius = UDim.new(0, 6)
-
-			local chipStroke = Instance.new("UIStroke", chip)
-			chipStroke.Color = Color3.fromRGB(255, 255, 255)
-			chipStroke.Transparency = isSelected and 0.1 or 0.72
-			chipStroke.Thickness = 1
-
-			chip.MouseButton1Click:Connect(function()
-				State.SelectedPlayerName = plrName
-				if typeof(onSelectPlayer) == "function" then
-					onSelectPlayer(plrName)
-				end
-				rebuildList()
-			end)
-		end
-	end
-
-	AutoCarrierBtn.MouseButton1Click:Connect(function()
-		State.AutoPickBombCarrier = not State.AutoPickBombCarrier
-		AutoCarrierBtn.BackgroundColor3 = State.AutoPickBombCarrier and Color3.fromRGB(240, 240, 245) or Color3.fromRGB(28, 28, 34)
-		AutoCarrierBtn.Text = State.AutoPickBombCarrier and "AUTO CARRIER: ON" or "AUTO CARRIER: OFF"
-		AutoCarrierBtn.TextColor3 = State.AutoPickBombCarrier and Color3.fromRGB(10, 10, 12) or Color3.fromRGB(215, 215, 222)
-		autoStroke.Transparency = State.AutoPickBombCarrier and 0.1 or 0.72
-		if typeof(onToggleAutoCarrier) == "function" then
-			onToggleAutoCarrier(State.AutoPickBombCarrier)
-		end
-	end)
-
-	rebuildList()
-
-	return {
-		Refresh = rebuildList
-	}
-end
-
 ---------------------------------------------------------------------
 -- FEATURE RUNTIME HELPERS
 ---------------------------------------------------------------------
 local lastBhopJumpTime = 0
 local isPassingBomb = false
+local isFlingingTarget = false
 
 local DefaultBombKeywords = { "bomb", "tnt", "c4", "grenade", "explosive", "pass", "hot", "tick", "detonate", "it", "tag" }
 
@@ -1121,52 +1002,16 @@ local function getPlayerBombTool(plr)
 	return false, nil, nil
 end
 
-local function findBombCarrierPlayer()
-	local myRoot = getRoot(LocalPlayer.Character)
-	local bestPlr = nil
-	local bestDist = math.huge
-
+local function findBombCarrierOtherPlayer()
 	for _, plr in ipairs(Players:GetPlayers()) do
 		if isValidLivingOtherPlayer(plr) then
-			local hasBomb = getPlayerBombTool(plr)
-			if hasBomb then
-				if not myRoot then
-					return plr
-				end
-				local r = getRoot(plr.Character)
-				local d = r and (r.Position - myRoot.Position).Magnitude or math.huge
-				if d < bestDist then
-					bestDist = d
-					bestPlr = plr
-				end
+			local hasB = getPlayerBombTool(plr)
+			if hasB then
+				return plr
 			end
 		end
 	end
-
-	return bestPlr
-end
-
-local syncSpectateCamera
-local PlayerDropdown
-local PlayerListRow
-
-local function syncBombCarrierTarget()
-	if not State.AutoPickBombCarrier then
-		return
-	end
-	local carrier = findBombCarrierPlayer()
-	if carrier and State.SelectedPlayerName ~= carrier.Name then
-		State.SelectedPlayerName = carrier.Name
-		if PlayerDropdown and typeof(PlayerDropdown.Refresh) == "function" then
-			PlayerDropdown.Refresh()
-		end
-		if PlayerListRow and typeof(PlayerListRow.Refresh) == "function" then
-			PlayerListRow.Refresh()
-		end
-		if State.Spectating and typeof(syncSpectateCamera) == "function" then
-			syncSpectateCamera()
-		end
-	end
+	return nil
 end
 
 local function hasHeldOrBackpackItem()
@@ -1382,6 +1227,33 @@ local function passBombToOtherPlayer(preferSelectedTarget)
 	return okPass
 end
 
+local function runAutoDodgeBomb()
+	if not State.AutoDodgeBomb or isPassingBomb then
+		return
+	end
+	local myHasBomb = getPlayerBombTool(LocalPlayer)
+	if myHasBomb then
+		return
+	end
+	local carrier = findBombCarrierOtherPlayer()
+	if not carrier then
+		return
+	end
+	local myRoot = getRoot(LocalPlayer.Character)
+	local carrierRoot = getRoot(carrier.Character)
+	if not myRoot or not carrierRoot then
+		return
+	end
+
+	local awayVec = myRoot.Position - carrierRoot.Position
+	local dist = awayVec.Magnitude
+	if dist < State.DodgeDistance then
+		local dir = (dist > 0.1) and awayVec.Unit or Vector3.new(1, 0, 0)
+		local safePos = carrierRoot.Position + Vector3.new(dir.X, 0, dir.Z).Unit * (State.DodgeDistance + 6)
+		myRoot.CFrame = CFrame.new(safePos.X, myRoot.Position.Y, safePos.Z)
+	end
+end
+
 local function setNoclip(enabled)
 	local char = LocalPlayer.Character
 	if not char then return end
@@ -1453,7 +1325,7 @@ local function runAutoCollect()
 	end
 end
 
-syncSpectateCamera = function()
+local function syncSpectateCamera()
 	local cam = workspace.CurrentCamera
 	if not cam then return end
 	if State.Spectating and State.SelectedPlayerName ~= "" then
@@ -1471,7 +1343,291 @@ syncSpectateCamera = function()
 end
 
 ---------------------------------------------------------------------
--- REGISTERING FEATURES UNDER HOME & MOVEMENT TABS
+-- 2D BOXES ESP & BOMB HOLDER HIGHLIGHT ENGINE
+---------------------------------------------------------------------
+local ESPObjects = {}
+
+local function removePlayerESP(plr)
+	local entry = ESPObjects[plr]
+	if entry then
+		if entry.Box then entry.Box:Destroy() end
+		if entry.NameLabel then entry.NameLabel:Destroy() end
+		if entry.Highlight then entry.Highlight:Destroy() end
+		ESPObjects[plr] = nil
+	end
+end
+
+local function getOrCreatePlayerESP(plr)
+	if ESPObjects[plr] then
+		return ESPObjects[plr]
+	end
+
+	local box = Instance.new("Frame")
+	box.Name = plr.Name .. "_Box"
+	box.BackgroundTransparency = 1
+	box.BorderSizePixel = 0
+	box.Visible = false
+	box.ZIndex = 1
+	box.Parent = ESPContainer
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(255, 255, 255)
+	stroke.Thickness = 1.5
+	stroke.Transparency = 0.1
+	stroke.Parent = box
+
+	local nameLabel = Instance.new("TextLabel")
+	nameLabel.Name = plr.Name .. "_Tag"
+	nameLabel.BackgroundTransparency = 1
+	nameLabel.Size = UDim2.fromOffset(200, 18)
+	nameLabel.Text = plr.Name
+	nameLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+	nameLabel.TextStrokeTransparency = 0.25
+	nameLabel.TextSize = 11
+	nameLabel.Font = Enum.Font.GothamBold
+	nameLabel.Visible = false
+	nameLabel.ZIndex = 1
+	nameLabel.Parent = ESPContainer
+
+	ESPObjects[plr] = {
+		Box = box,
+		Stroke = stroke,
+		NameLabel = nameLabel,
+		Highlight = nil
+	}
+	return ESPObjects[plr]
+end
+
+local function updateAllBoxesESP()
+	local cam = workspace.CurrentCamera
+	local myRoot = getRoot(LocalPlayer.Character)
+
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= LocalPlayer then
+			local entry = getOrCreatePlayerESP(plr)
+			local char = plr.Character
+			local hum = getHumanoid(char)
+			local root = getRoot(char)
+
+			if not cam or not char or not hum or not root or hum.Health <= 0 or (not State.BoxesESP and not State.BombHolderESP) then
+				entry.Box.Visible = false
+				entry.NameLabel.Visible = false
+				if entry.Highlight then
+					entry.Highlight.Enabled = false
+				end
+			else
+				local hasBomb = getPlayerBombTool(plr)
+				local showThisPlayer = State.BoxesESP or (State.BombHolderESP and hasBomb)
+
+				if not showThisPlayer then
+					entry.Box.Visible = false
+					entry.NameLabel.Visible = false
+					if entry.Highlight then
+						entry.Highlight.Enabled = false
+					end
+				else
+					local topPos = root.Position + Vector3.new(0, 3.1, 0)
+					local bottomPos = root.Position - Vector3.new(0, 3.3, 0)
+					local topScreen, topOnScreen = cam:WorldToViewportPoint(topPos)
+					local bottomScreen, bottomOnScreen = cam:WorldToViewportPoint(bottomPos)
+
+					if (topOnScreen or bottomOnScreen) and topScreen.Z > 0 then
+						local boxHeight = math.max(18, math.abs(bottomScreen.Y - topScreen.Y))
+						local boxWidth = boxHeight * 0.62
+						local centerX = topScreen.X
+
+						local boxColor = hasBomb and Color3.fromRGB(255, 65, 65) or Color3.fromRGB(245, 245, 247)
+						entry.Stroke.Color = boxColor
+						entry.Stroke.Thickness = hasBomb and 2.2 or 1.4
+						entry.Box.Position = UDim2.fromOffset(centerX - boxWidth * 0.5, topScreen.Y)
+						entry.Box.Size = UDim2.fromOffset(boxWidth, boxHeight)
+						entry.Box.Visible = true
+
+						if State.ESPNames then
+							local distText = myRoot and string.format(" [%dm]", math.floor((root.Position - myRoot.Position).Magnitude)) or ""
+							local bombBadge = hasBomb and "[BOMB] " or ""
+							entry.NameLabel.Text = bombBadge .. plr.Name .. distText
+							entry.NameLabel.TextColor3 = boxColor
+							entry.NameLabel.Position = UDim2.fromOffset(centerX - 100, topScreen.Y - 19)
+							entry.NameLabel.Visible = true
+						else
+							entry.NameLabel.Visible = false
+						end
+					else
+						entry.Box.Visible = false
+						entry.NameLabel.Visible = false
+					end
+
+					if State.BombHolderESP and hasBomb then
+						if not entry.Highlight or entry.Highlight.Parent ~= char then
+							if entry.Highlight then entry.Highlight:Destroy() end
+							local hl = Instance.new("Highlight")
+							hl.Name = "KerrBombHighlight"
+							hl.FillColor = Color3.fromRGB(255, 55, 55)
+							hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+							hl.FillTransparency = 0.55
+							hl.OutlineTransparency = 0
+							hl.Adornee = char
+							hl.Parent = char
+							entry.Highlight = hl
+						end
+						entry.Highlight.Enabled = true
+					elseif entry.Highlight then
+						entry.Highlight.Enabled = false
+					end
+				end
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------------
+-- UPDATED TROLLING & FLING ENGINE (LinearVelocity + AngularVelocity)
+---------------------------------------------------------------------
+local orbitAngle = 0
+
+local function setCharacterCollisions(char, canCollide)
+	if not char then return end
+	for _, desc in ipairs(char:GetDescendants()) do
+		if desc:IsA("BasePart") then
+			desc.CanCollide = canCollide
+		end
+	end
+end
+
+local function createFlingConstraints(root)
+	local att = Instance.new("Attachment")
+	att.Name = "KerrFlingAttachment"
+	att.Parent = root
+
+	local lv = Instance.new("LinearVelocity")
+	lv.Name = "KerrFlingLinearVelocity"
+	lv.Attachment0 = att
+	lv.MaxForce = math.huge
+	lv.VectorVelocity = Vector3.new(260, 140, 260)
+	lv.RelativeTo = Enum.ActuatorRelativeTo.World
+	lv.Parent = root
+
+	local av = Instance.new("AngularVelocity")
+	av.Name = "KerrFlingAngularVelocity"
+	av.Attachment0 = att
+	av.MaxTorque = math.huge
+	av.AngularVelocity = Vector3.new(0, 120, 0)
+	av.RelativeTo = Enum.ActuatorRelativeTo.World
+	av.Parent = root
+
+	return att, lv, av
+end
+
+local function cleanupFlingConstraints(att, lv, av)
+	if lv then pcall(function() lv:Destroy() end) end
+	if av then pcall(function() av:Destroy() end) end
+	if att then pcall(function() att:Destroy() end) end
+end
+
+local function flingTargetOnce()
+	if isFlingingTarget or State.SelectedPlayerName == "" then return end
+	local targetPlr = Players:FindFirstChild(State.SelectedPlayerName)
+	if not isValidLivingOtherPlayer(targetPlr) then return end
+
+	local myChar = LocalPlayer.Character
+	local myHum = getHumanoid(myChar)
+	local myRoot = getRoot(myChar)
+	local targetRoot = getRoot(targetPlr.Character)
+	if not myChar or not myHum or not myRoot or not targetRoot then return end
+
+	isFlingingTarget = true
+	task.spawn(function()
+		local savedCF = myRoot.CFrame
+		local att, lv, av = createFlingConstraints(myRoot)
+
+		pcall(function()
+			myHum:ChangeState(Enum.HumanoidStateType.Physics)
+		end)
+		setCharacterCollisions(myChar, false)
+
+		local startTime = os.clock()
+		while os.clock() - startTime < 0.85 do
+			if not myRoot or not myRoot.Parent or not targetRoot or not targetRoot.Parent then
+				break
+			end
+			local tHum = getHumanoid(targetPlr.Character)
+			if tHum and tHum.Health <= 0 then
+				break
+			end
+
+			local predictedPos = targetRoot.Position + (targetRoot.AssemblyLinearVelocity * 0.08)
+			myRoot.CFrame = CFrame.new(predictedPos) * CFrame.Angles(math.rad(math.random(-25, 25)), math.rad(math.random(-180, 180)), math.rad(math.random(-25, 25)))
+			lv.VectorVelocity = Vector3.new(math.random(-320, 320), math.random(120, 240), math.random(-320, 320))
+			av.AngularVelocity = Vector3.new(math.random(-90, 90), math.random(100, 180), math.random(-90, 90))
+
+			if typeof(firetouchinterest) == "function" then
+				pcall(function()
+					firetouchinterest(myRoot, targetRoot, 0)
+					firetouchinterest(myRoot, targetRoot, 1)
+				end)
+			end
+			RunService.Heartbeat:Wait()
+		end
+
+		cleanupFlingConstraints(att, lv, av)
+		if myRoot and myRoot.Parent then
+			myRoot.AssemblyLinearVelocity = Vector3.zero
+			myRoot.AssemblyAngularVelocity = Vector3.zero
+			myRoot.CFrame = savedCF
+		end
+		setCharacterCollisions(myChar, not State.Noclip)
+		if myHum and myHum.Parent and myHum.Health > 0 then
+			pcall(function()
+				myHum:ChangeState(Enum.HumanoidStateType.GettingUp)
+			end)
+		end
+		isFlingingTarget = false
+	end)
+end
+
+local function updateTrollLoop(dt)
+	local myChar = LocalPlayer.Character
+	local myRoot = getRoot(myChar)
+	if not myRoot then return end
+
+	if State.SpinCharacter then
+		myRoot.CFrame = myRoot.CFrame * CFrame.Angles(0, math.rad(35), 0)
+	end
+
+	if State.SelectedPlayerName ~= "" then
+		local targetPlr = Players:FindFirstChild(State.SelectedPlayerName)
+		if isValidLivingOtherPlayer(targetPlr) then
+			local targetRoot = getRoot(targetPlr.Character)
+			if targetRoot then
+				if State.OrbitTarget then
+					orbitAngle = orbitAngle + (dt * 7)
+					local offset = Vector3.new(math.cos(orbitAngle) * 5, 0, math.sin(orbitAngle) * 5)
+					myRoot.CFrame = CFrame.lookAt(targetRoot.Position + offset, targetRoot.Position)
+				elseif State.FollowTarget then
+					myRoot.CFrame = targetRoot.CFrame * CFrame.new(0, 0, 2.2)
+				end
+
+				if State.AutoFlingTarget then
+					setCharacterCollisions(myChar, false)
+					local predictedPos = targetRoot.Position + (targetRoot.AssemblyLinearVelocity * 0.08)
+					myRoot.CFrame = CFrame.new(predictedPos) * CFrame.Angles(0, math.rad(math.random(-180, 180)), 0)
+					myRoot.AssemblyLinearVelocity = Vector3.new(math.random(-280, 280), 160, math.random(-280, 280))
+					myRoot.AssemblyAngularVelocity = Vector3.new(0, 140, 0)
+					if typeof(firetouchinterest) == "function" then
+						pcall(function()
+							firetouchinterest(myRoot, targetRoot, 0)
+							firetouchinterest(myRoot, targetRoot, 1)
+						end)
+					end
+				end
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------------
+-- REGISTERING FEATURES UNDER HOME, MOVEMENT, VISUALS, TROLL TABS
 ---------------------------------------------------------------------
 
 -- HOME TAB FEATURES
@@ -1510,7 +1666,6 @@ end)
 CreateToggleRow("Auto target pass", false, "HOME", function(val)
 	State.AutoTargetPassBomb = val
 	if val then
-		syncBombCarrierTarget()
 		task.spawn(function()
 			passBombToOtherPlayer(true)
 		end)
@@ -1521,7 +1676,19 @@ CreateToggleRow("Return after pass", false, "HOME", function(val)
 	State.ReturnAfterPass = val
 end)
 
-PlayerDropdown = CreateDropdownRow("Target player", function()
+CreateToggleRow("Auto select bomb holder", false, "HOME", function(val)
+	State.AutoSelectBombHolder = val
+end)
+
+CreateToggleRow("Auto dodge bomb", false, "HOME", function(val)
+	State.AutoDodgeBomb = val
+end)
+
+CreateSliderRow("Dodge distance", 10, 50, 4, 18, "HOME", function(val)
+	State.DodgeDistance = val
+end)
+
+local PlayerDropdown = CreateDropdownRow("Target player list", function()
 	local names = {}
 	for _, plr in ipairs(Players:GetPlayers()) do
 		if plr ~= LocalPlayer then
@@ -1532,25 +1699,8 @@ PlayerDropdown = CreateDropdownRow("Target player", function()
 	return names
 end, "HOME", function(selectedName)
 	State.SelectedPlayerName = selectedName
-	if PlayerListRow and typeof(PlayerListRow.Refresh) == "function" then
-		PlayerListRow.Refresh()
-	end
 	if State.Spectating then
 		syncSpectateCamera()
-	end
-end)
-
-PlayerListRow = CreatePlayerListRow("Target player list", "HOME", function(selectedName)
-	State.SelectedPlayerName = selectedName
-	if PlayerDropdown and typeof(PlayerDropdown.Refresh) == "function" then
-		PlayerDropdown.Refresh()
-	end
-	if State.Spectating then
-		syncSpectateCamera()
-	end
-end, function(isEnabled)
-	if isEnabled then
-		syncBombCarrierTarget()
 	end
 end)
 
@@ -1632,18 +1782,54 @@ CreateToggleRow("God mode", false, "MOVEMENT", function(val)
 	end
 end)
 
+-- VISUALS TAB FEATURES (BOXES ESP)
+CreateToggleRow("Boxes ESP", false, "VISUALS", function(val)
+	State.BoxesESP = val
+end)
+
+CreateToggleRow("Bomb holder ESP", false, "VISUALS", function(val)
+	State.BombHolderESP = val
+end)
+
+CreateToggleRow("ESP names & distance", true, "VISUALS", function(val)
+	State.ESPNames = val
+end)
+
+-- TROLL TAB FEATURES
+CreateButtonRow("Fling target player", "FLING", "TROLL", function()
+	flingTargetOnce()
+end)
+
+CreateToggleRow("Auto fling target", false, "TROLL", function(val)
+	State.AutoFlingTarget = val
+	if not val then
+		setCharacterCollisions(LocalPlayer.Character, not State.Noclip)
+	end
+end)
+
+CreateToggleRow("Orbit target player", false, "TROLL", function(val)
+	State.OrbitTarget = val
+end)
+
+CreateToggleRow("Follow target player", false, "TROLL", function(val)
+	State.FollowTarget = val
+end)
+
+CreateToggleRow("Spin character", false, "TROLL", function(val)
+	State.SpinCharacter = val
+end)
+
 -- Default active tab
 setActiveTab("HOME")
 
 Players.PlayerAdded:Connect(function()
 	task.defer(function()
 		PlayerDropdown.Refresh()
-		PlayerListRow.Refresh()
-		syncBombCarrierTarget()
 	end)
 end)
 
 Players.PlayerRemoving:Connect(function(removedPlr)
+	removePlayerESP(removedPlr)
 	if State.SelectedPlayerName == removedPlr.Name then
 		State.SelectedPlayerName = ""
 		State.Spectating = false
@@ -1651,8 +1837,6 @@ Players.PlayerRemoving:Connect(function(removedPlr)
 	end
 	task.defer(function()
 		PlayerDropdown.Refresh()
-		PlayerListRow.Refresh()
-		syncBombCarrierTarget()
 	end)
 end)
 
@@ -1716,7 +1900,7 @@ end)
 local lastFeatureTick = 0
 local lastPassTick = 0
 
-RunService.RenderStepped:Connect(function()
+RunService.RenderStepped:Connect(function(dt)
 	local char = LocalPlayer.Character
 	local hum = getHumanoid(char)
 	if hum and hum.Health > 0 then
@@ -1737,17 +1921,26 @@ RunService.RenderStepped:Connect(function()
 		end
 	end
 
-	if State.AutoPickBombCarrier then
-		syncBombCarrierTarget()
-	end
-
 	if State.Spectating then
 		syncSpectateCamera()
 	end
 
+	updateAllBoxesESP()
+	updateTrollLoop(dt)
+
 	local now = os.clock()
-	if now - lastFeatureTick >= 0.15 then
+	if now - lastFeatureTick >= 0.12 then
 		lastFeatureTick = now
+		if State.AutoSelectBombHolder then
+			local carrier = findBombCarrierOtherPlayer()
+			if carrier and State.SelectedPlayerName ~= carrier.Name then
+				State.SelectedPlayerName = carrier.Name
+				PlayerDropdown.SetValue(carrier.Name)
+			end
+		end
+		if State.AutoDodgeBomb then
+			runAutoDodgeBomb()
+		end
 		if State.InstantPassActive then
 			runInstantPassCheck()
 		end
