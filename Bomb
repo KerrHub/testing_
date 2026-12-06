@@ -1,4 +1,4 @@
--- Kerr hub Black & White Aesthetic UI Design (No-Shake Accurate Auto Pass + Bomb Target Player List + Skinny ESP + Clean Features)
+-- Kerr hub Black & White Aesthetic UI Design (Reliable Auto Pass + Zero-Shake Fling + Powerful Features)
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -23,6 +23,7 @@ local Config = {
 local State = {
 	AutoPassBomb = false,
 	AutoTargetPassBomb = false,
+	SmartPass = false,
 	ReturnAfterPass = false,
 	AutoSelectBombHolder = false,
 	WalkSpeed = 16,
@@ -31,6 +32,7 @@ local State = {
 	Noclip = false,
 	BhopEnabled = false,
 	GodMode = false,
+	AntiVoid = false,
 	Spectating = false,
 	SelectedPlayerName = "",
 	ESP = false,
@@ -317,7 +319,7 @@ RailDivider.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 RailDivider.BackgroundTransparency = 0.88
 RailDivider.BorderSizePixel = 0
 RailDivider.ZIndex = 5
-RailDivider.Parent = Rail
+Rail.Parent = Rail
 
 local NavTitle = Instance.new("TextLabel")
 NavTitle.Name = "NavTitle"
@@ -503,7 +505,7 @@ local function makeDraggable(targetFrame, onTap)
 	end)
 
 	targetFrame.InputChanged:Connect(function(input)
-		if dragging and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType.MouseMovement) then
+		if dragging and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseMovement) then
 			activeInput = input
 		end
 	end)
@@ -951,6 +953,7 @@ end
 ---------------------------------------------------------------------
 local lastBhopJumpTime = 0
 local isPassingBomb = false
+local passLockStartedAt = 0
 local isFlingingTarget = false
 
 local DefaultBombKeywords = { "bomb", "tnt", "c4", "grenade", "explosive", "pass", "hot", "tick", "detonate", "it", "tag" }
@@ -986,11 +989,11 @@ local function isValidLivingOtherPlayer(plr)
 	return char ~= nil and hum ~= nil and root ~= nil and hum.Health > 0
 end
 
-local function isBombTool(item)
+local function isBombObject(item)
 	if not item then
 		return false
 	end
-	if item:GetAttribute("IsBomb") == true or item:GetAttribute("Bomb") == true or item:GetAttribute("HasBomb") == true or item:GetAttribute("Tagged") == true then
+	if item:GetAttribute("IsBomb") == true or item:GetAttribute("Bomb") == true or item:GetAttribute("HasBomb") == true or item:GetAttribute("Tagged") == true or item:GetAttribute("HotPotato") == true then
 		return true
 	end
 	if matchesBombKeyword(item.Name) then
@@ -1003,6 +1006,10 @@ local function isBombTool(item)
 			return true
 		elseif desc:IsA("IntValue") or desc:IsA("NumberValue") then
 			if desc.Value > 0 and matchesBombKeyword(desc.Name) then
+				return true
+			end
+		elseif desc:IsA("BillboardGui") or desc:IsA("Highlight") or desc:IsA("PointLight") or desc:IsA("ParticleEmitter") then
+			if matchesBombKeyword(desc.Name) then
 				return true
 			end
 		end
@@ -1022,17 +1029,19 @@ local function getPlayerBombTool(plr)
 			end
 		end
 		for _, item in ipairs(char:GetChildren()) do
-			if item:IsA("Tool") and isBombTool(item) then
+			if item:IsA("Tool") and isBombObject(item) then
 				return true, item, "Hand"
-			elseif not item:IsA("BasePart") and not item:IsA("Humanoid") and isBombTool(item) then
+			elseif not item:IsA("BasePart") and not item:IsA("Humanoid") and isBombObject(item) then
 				return true, item, "Hand"
+			elseif item:IsA("BasePart") and matchesBombKeyword(item.Name) then
+				return true, item, "Part"
 			end
 		end
 	end
 	local backpack = plr:FindFirstChildOfClass("Backpack")
 	if backpack then
 		for _, item in ipairs(backpack:GetChildren()) do
-			if isBombTool(item) then
+			if isBombObject(item) then
 				return true, item, "Backpack"
 			end
 		end
@@ -1107,13 +1116,18 @@ local function getBombPassTarget(preferSelectedTarget)
 	end
 
 	local bestPlr, bestRoot = nil, nil
-	local bestDist = math.huge
+	local bestScore = math.huge
 	for _, plr in ipairs(Players:GetPlayers()) do
 		if isValidLivingOtherPlayer(plr) then
 			local r = getRoot(plr.Character)
 			local d = (r.Position - myRoot.Position).Magnitude
-			if d < bestDist then
-				bestDist = d
+			local score = d
+			if State.SmartPass then
+				local velSpeed = r.AssemblyLinearVelocity.Magnitude
+				score = d - math.min(velSpeed * 0.25, 6)
+			end
+			if score < bestScore then
+				bestScore = score
 				bestPlr = plr
 				bestRoot = r
 			end
@@ -1144,15 +1158,23 @@ local function tryFirePassRemotes(targetPlr, bombTool)
 				pcall(function()
 					desc:FireServer(targetPlr)
 				end)
+			elseif desc:IsA("RemoteFunction") and matchesBombKeyword(desc.Name) then
+				pcall(function()
+					desc:InvokeServer(targetPlr, targetPlr.Character, targetPlr.Name)
+				end)
 			end
 		end
 	end
 end
 
--- No-shake, high-accuracy bomb pass
+-- No-shake, high-reliability bomb pass
 local function passBombToOtherPlayer(preferSelectedTarget)
 	if isPassingBomb then
-		return false
+		if os.clock() - passLockStartedAt > 0.6 then
+			isPassingBomb = false
+		else
+			return false
+		end
 	end
 
 	local char = LocalPlayer.Character
@@ -1173,6 +1195,8 @@ local function passBombToOtherPlayer(preferSelectedTarget)
 	end
 
 	isPassingBomb = true
+	passLockStartedAt = os.clock()
+
 	local okPass = pcall(function()
 		local bombTool = (bombObj and bombObj:IsA("Tool")) and bombObj or nil
 		if bombTool and location == "Backpack" and bombTool.Parent ~= char then
@@ -1181,14 +1205,15 @@ local function passBombToOtherPlayer(preferSelectedTarget)
 
 		local savedCFrame = myRoot.CFrame
 		local currentRot = myRoot.CFrame - myRoot.CFrame.Position
-		local predictedPos = targetRoot.Position + (targetRoot.AssemblyLinearVelocity * 0.05)
+		local predictedPos = targetRoot.Position + (targetRoot.AssemblyLinearVelocity * 0.045)
 
 		local touchOffsets = {
 			Vector3.new(0, 0, 0),
-			Vector3.new(1.3, 0, 0),
-			Vector3.new(-1.3, 0, 0),
-			Vector3.new(0, 0, 1.3),
-			Vector3.new(0, 0, -1.3)
+			Vector3.new(1.5, 0, 0),
+			Vector3.new(-1.5, 0, 0),
+			Vector3.new(0, 0, 1.5),
+			Vector3.new(0, 0, -1.5),
+			Vector3.new(0, 1.2, 0)
 		}
 
 		local targetParts = {}
@@ -1246,7 +1271,7 @@ local function passBombToOtherPlayer(preferSelectedTarget)
 		tryFirePassRemotes(targetPlr, bombTool)
 
 		if State.ReturnAfterPass then
-			task.wait(0.03)
+			task.wait(0.025)
 			if myRoot and myRoot.Parent and savedCFrame then
 				myRoot.AssemblyLinearVelocity = Vector3.zero
 				myRoot.AssemblyAngularVelocity = Vector3.zero
@@ -1395,7 +1420,7 @@ local function updateSkinnyESP()
 end
 
 ---------------------------------------------------------------------
--- TROLLING & FLING ENGINE (LinearVelocity + AngularVelocity)
+-- ZERO-SHAKE TROLLING & FLING ENGINE (LinearVelocity + AngularVelocity)
 ---------------------------------------------------------------------
 local orbitAngle = 0
 
@@ -1417,7 +1442,7 @@ local function createFlingConstraints(root)
 	lv.Name = "KerrFlingLinearVelocity"
 	lv.Attachment0 = att
 	lv.MaxForce = math.huge
-	lv.VectorVelocity = Vector3.new(260, 140, 260)
+	lv.VectorVelocity = Vector3.new(340, 190, 340)
 	lv.RelativeTo = Enum.ActuatorRelativeTo.World
 	lv.Parent = root
 
@@ -1425,7 +1450,7 @@ local function createFlingConstraints(root)
 	av.Name = "KerrFlingAngularVelocity"
 	av.Attachment0 = att
 	av.MaxTorque = math.huge
-	av.AngularVelocity = Vector3.new(0, 120, 0)
+	av.AngularVelocity = Vector3.new(0, 160, 0)
 	av.RelativeTo = Enum.ActuatorRelativeTo.World
 	av.Parent = root
 
@@ -1438,62 +1463,111 @@ local function cleanupFlingConstraints(att, lv, av)
 	if att then pcall(function() att:Destroy() end) end
 end
 
-local function flingTargetOnce()
-	if isFlingingTarget or State.SelectedPlayerName == "" then return end
-	local targetPlr = Players:FindFirstChild(State.SelectedPlayerName)
-	if not isValidLivingOtherPlayer(targetPlr) then return end
+local function createCameraAnchor(cf)
+	local anchor = Instance.new("Part")
+	anchor.Name = "KerrCamAnchor"
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.Transparency = 1
+	anchor.Size = Vector3.new(1, 1, 1)
+	anchor.CFrame = cf
+	anchor.Parent = workspace
+	return anchor
+end
 
+local function flingSinglePlayer(targetPlr)
+	if not isValidLivingOtherPlayer(targetPlr) then return end
 	local myChar = LocalPlayer.Character
 	local myHum = getHumanoid(myChar)
 	local myRoot = getRoot(myChar)
 	local targetRoot = getRoot(targetPlr.Character)
 	if not myChar or not myHum or not myRoot or not targetRoot then return end
 
+	local savedCF = myRoot.CFrame
+	local cam = workspace.CurrentCamera
+	local prevSubject = cam and cam.CameraSubject or nil
+	local camAnchor = createCameraAnchor(savedCF)
+	if cam then
+		cam.CameraSubject = camAnchor
+	end
+
+	local att, lv, av = createFlingConstraints(myRoot)
+	pcall(function()
+		myHum:ChangeState(Enum.HumanoidStateType.Physics)
+	end)
+	setCharacterCollisions(myChar, false)
+
+	local startTime = os.clock()
+	while os.clock() - startTime < 0.75 do
+		if not myRoot or not myRoot.Parent or not targetRoot or not targetRoot.Parent then
+			break
+		end
+		local tHum = getHumanoid(targetPlr.Character)
+		if tHum and tHum.Health <= 0 then
+			break
+		end
+
+		local predictedPos = targetRoot.Position + (targetRoot.AssemblyLinearVelocity * 0.08)
+		myRoot.CFrame = CFrame.new(predictedPos)
+		lv.VectorVelocity = Vector3.new(math.random(-380, 380), math.random(160, 280), math.random(-380, 380))
+		av.AngularVelocity = Vector3.new(0, 180, 0)
+
+		if typeof(firetouchinterest) == "function" then
+			pcall(function()
+				firetouchinterest(myRoot, targetRoot, 0)
+				firetouchinterest(myRoot, targetRoot, 1)
+			end)
+		end
+		RunService.Heartbeat:Wait()
+	end
+
+	cleanupFlingConstraints(att, lv, av)
+	if myRoot and myRoot.Parent then
+		myRoot.AssemblyLinearVelocity = Vector3.zero
+		myRoot.AssemblyAngularVelocity = Vector3.zero
+		myRoot.CFrame = savedCF
+	end
+	setCharacterCollisions(myChar, not State.Noclip)
+	if myHum and myHum.Parent and myHum.Health > 0 then
+		pcall(function()
+			myHum:ChangeState(Enum.HumanoidStateType.GettingUp)
+		end)
+	end
+
+	if cam and not State.Spectating then
+		local humNow = getHumanoid(LocalPlayer.Character)
+		cam.CameraSubject = humNow or prevSubject
+	end
+	if camAnchor then
+		pcall(function() camAnchor:Destroy() end)
+	end
+end
+
+local function flingTargetOnce()
+	if isFlingingTarget or State.SelectedPlayerName == "" then return end
+	local targetPlr = Players:FindFirstChild(State.SelectedPlayerName)
+	if not isValidLivingOtherPlayer(targetPlr) then return end
+
 	isFlingingTarget = true
 	task.spawn(function()
-		local savedCF = myRoot.CFrame
-		local att, lv, av = createFlingConstraints(myRoot)
-
 		pcall(function()
-			myHum:ChangeState(Enum.HumanoidStateType.Physics)
+			flingSinglePlayer(targetPlr)
 		end)
-		setCharacterCollisions(myChar, false)
+		isFlingingTarget = false
+	end)
+end
 
-		local startTime = os.clock()
-		while os.clock() - startTime < 0.85 do
-			if not myRoot or not myRoot.Parent or not targetRoot or not targetRoot.Parent then
-				break
-			end
-			local tHum = getHumanoid(targetPlr.Character)
-			if tHum and tHum.Health <= 0 then
-				break
-			end
-
-			local predictedPos = targetRoot.Position + (targetRoot.AssemblyLinearVelocity * 0.08)
-			myRoot.CFrame = CFrame.new(predictedPos) * CFrame.Angles(math.rad(math.random(-25, 25)), math.rad(math.random(-180, 180)), math.rad(math.random(-25, 25)))
-			lv.VectorVelocity = Vector3.new(math.random(-320, 320), math.random(120, 240), math.random(-320, 320))
-			av.AngularVelocity = Vector3.new(math.random(-90, 90), math.random(100, 180), math.random(-90, 90))
-
-			if typeof(firetouchinterest) == "function" then
+local function flingAllPlayers()
+	if isFlingingTarget then return end
+	isFlingingTarget = true
+	task.spawn(function()
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if isValidLivingOtherPlayer(plr) then
 				pcall(function()
-					firetouchinterest(myRoot, targetRoot, 0)
-					firetouchinterest(myRoot, targetRoot, 1)
+					flingSinglePlayer(plr)
 				end)
+				task.wait(0.05)
 			end
-			RunService.Heartbeat:Wait()
-		end
-
-		cleanupFlingConstraints(att, lv, av)
-		if myRoot and myRoot.Parent then
-			myRoot.AssemblyLinearVelocity = Vector3.zero
-			myRoot.AssemblyAngularVelocity = Vector3.zero
-			myRoot.CFrame = savedCF
-		end
-		setCharacterCollisions(myChar, not State.Noclip)
-		if myHum and myHum.Parent and myHum.Health > 0 then
-			pcall(function()
-				myHum:ChangeState(Enum.HumanoidStateType.GettingUp)
-			end)
 		end
 		isFlingingTarget = false
 	end)
@@ -1504,8 +1578,13 @@ local function updateTrollLoop(dt)
 	local myRoot = getRoot(myChar)
 	if not myRoot then return end
 
+	if State.AntiVoid and myRoot.Position.Y < -45 then
+		myRoot.AssemblyLinearVelocity = Vector3.zero
+		myRoot.CFrame = CFrame.new(0, 25, 0)
+	end
+
 	if State.SpinCharacter then
-		myRoot.CFrame = myRoot.CFrame * CFrame.Angles(0, math.rad(35), 0)
+		myRoot.CFrame = myRoot.CFrame * CFrame.Angles(0, math.rad(28), 0)
 	end
 
 	if State.SelectedPlayerName ~= "" then
@@ -1516,17 +1595,17 @@ local function updateTrollLoop(dt)
 				if State.OrbitTarget then
 					orbitAngle = orbitAngle + (dt * 7)
 					local offset = Vector3.new(math.cos(orbitAngle) * 5, 0, math.sin(orbitAngle) * 5)
-					myRoot.CFrame = CFrame.lookAt(targetRoot.Position + offset, targetRoot.Position)
+					myRoot.CFrame = CFrame.new(targetRoot.Position + offset)
 				elseif State.FollowTarget then
-					myRoot.CFrame = targetRoot.CFrame * CFrame.new(0, 0, 2.2)
+					myRoot.CFrame = CFrame.new(targetRoot.Position - Vector3.new(0, 0, 2.2))
 				end
 
 				if State.AutoFlingTarget then
 					setCharacterCollisions(myChar, false)
 					local predictedPos = targetRoot.Position + (targetRoot.AssemblyLinearVelocity * 0.08)
-					myRoot.CFrame = CFrame.new(predictedPos) * CFrame.Angles(0, math.rad(math.random(-180, 180)), 0)
-					myRoot.AssemblyLinearVelocity = Vector3.new(math.random(-280, 280), 160, math.random(-280, 280))
-					myRoot.AssemblyAngularVelocity = Vector3.new(0, 140, 0)
+					myRoot.CFrame = CFrame.new(predictedPos)
+					myRoot.AssemblyLinearVelocity = Vector3.new(math.random(-340, 340), 180, math.random(-340, 340))
+					myRoot.AssemblyAngularVelocity = Vector3.new(0, 160, 0)
 					if typeof(firetouchinterest) == "function" then
 						pcall(function()
 							firetouchinterest(myRoot, targetRoot, 0)
@@ -1572,6 +1651,10 @@ CreateToggleRow("Auto target pass", false, "HOME", function(val)
 			passBombToOtherPlayer(true)
 		end)
 	end
+end)
+
+CreateToggleRow("Smart bomb pass", false, "HOME", function(val)
+	State.SmartPass = val
 end)
 
 CreateToggleRow("Return after pass", false, "HOME", function(val)
@@ -1652,6 +1735,10 @@ CreateToggleRow("Bunny hop", false, "MOVEMENT", function(val)
 	end
 end)
 
+CreateToggleRow("Anti void", false, "MOVEMENT", function(val)
+	State.AntiVoid = val
+end)
+
 CreateToggleRow("God mode", false, "MOVEMENT", function(val)
 	State.GodMode = val
 	local hum = getHumanoid(LocalPlayer.Character)
@@ -1672,6 +1759,10 @@ end)
 -- TROLL TAB FEATURES
 CreateButtonRow("Fling target player", "FLING", "TROLL", function()
 	flingTargetOnce()
+end)
+
+CreateButtonRow("Fling all players", "ALL", "TROLL", function()
+	flingAllPlayers()
 end)
 
 CreateToggleRow("Auto fling target", false, "TROLL", function(val)
@@ -1805,7 +1896,7 @@ RunService.RenderStepped:Connect(function(dt)
 	updateTrollLoop(dt)
 
 	local now = os.clock()
-	if now - lastFeatureTick >= 0.14 then
+	if now - lastFeatureTick >= 0.12 then
 		lastFeatureTick = now
 		if State.AutoSelectBombHolder then
 			local carrier = findBombCarrierOtherPlayer()
@@ -1817,7 +1908,7 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 
-	if (State.AutoPassBomb or State.AutoTargetPassBomb) and not isPassingBomb and now - lastPassTick >= 0.15 then
+	if (State.AutoPassBomb or State.AutoTargetPassBomb) and not isPassingBomb and now - lastPassTick >= 0.11 then
 		lastPassTick = now
 		local preferSelected = State.AutoTargetPassBomb and not State.AutoPassBomb
 		task.spawn(function()
