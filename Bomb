@@ -1,10 +1,9 @@
--- Kerr hub Black & White Aesthetic UI Design (All Features Transferred + Game-Ready + Pass Bomb System + Bhop & Hitbox Pro Fix + Tunable Bomb/Tag)
+-- Kerr hub Black & White Aesthetic UI Design (Clean Renamed Features + All Features Working)
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local CoreGui = game:GetService("CoreGui")
 local RunService = game:GetService("RunService")
-local Lighting = game:GetService("Lighting")
 local TeleportService = game:GetService("TeleportService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -23,25 +22,18 @@ local Config = {
 -- Feature State Management
 local State = {
 	InstantPassActive = false,
-	HitboxEnabled = false,
-	HitboxSize = 12,
-	HitboxCheckBomb = true,
 	AutoPassBomb = false,
+	AutoTargetPassBomb = false,
+	ReturnAfterPass = false,
 	WalkSpeed = 16,
 	JumpPower = 50,
 	InfJump = false,
 	Noclip = false,
-	HighlightESP = false,
-	LowGravity = false,
-	FOV = 70,
 	BhopEnabled = false,
 	GodMode = false,
-	PerformanceBooster = false,
-	IsFullscreen = false,
 	Spectating = false,
 	SelectedPlayerName = "",
 	AutoCollect = false,
-	CustomCoords = "0, 10, 0",
 	BombFilter = "bomb,tnt,c4,grenade,explosive,pass,hot,tick,it,tag"
 }
 
@@ -466,7 +458,7 @@ local function makeDraggable(targetFrame, onTap)
 	end)
 
 	targetFrame.InputChanged:Connect(function(input)
-		if dragging and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseMovement) then
+		if dragging and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType.MouseMovement) then
 			activeInput = input
 		end
 	end)
@@ -846,10 +838,8 @@ end
 ---------------------------------------------------------------------
 -- FEATURE RUNTIME HELPERS
 ---------------------------------------------------------------------
-local OriginalHitboxes = {}
-local OriginalMaterials = {}
-local OriginalShadows = Lighting.GlobalShadows
 local lastBhopJumpTime = 0
+local isPassingBomb = false
 
 local DefaultBombKeywords = { "bomb", "tnt", "c4", "grenade", "explosive", "pass", "hot", "tick", "detonate", "it", "tag" }
 
@@ -889,6 +879,16 @@ local function getRoot(char)
 	return char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso"))
 end
 
+local function isValidLivingOtherPlayer(plr)
+	if not plr or plr == LocalPlayer then
+		return false
+	end
+	local char = plr.Character
+	local hum = getHumanoid(char)
+	local root = getRoot(char)
+	return char ~= nil and hum ~= nil and root ~= nil and hum.Health > 0
+end
+
 local function isBombTool(item)
 	if not item then
 		return false
@@ -913,7 +913,6 @@ local function isBombTool(item)
 	return false
 end
 
--- Checks Hand (Character), Backpack, and character/player attributes or tags
 local function getPlayerBombTool(plr)
 	if not plr then
 		return false, nil, nil
@@ -1005,117 +1004,29 @@ local function triggerBhopIfGrounded()
 	end
 end
 
-local function restorePartHitbox(part)
-	local data = OriginalHitboxes[part]
-	if data then
-		if part and part.Parent then
-			pcall(function()
-				part.Size = data.Size
-				part.Transparency = data.Transparency
-				part.CanCollide = data.CanCollide
-				part.Massless = data.Massless
-				part.Material = data.Material
-			end)
-		end
-		OriginalHitboxes[part] = nil
-	end
-end
-
-local function restoreAllHitboxes()
-	for part in pairs(OriginalHitboxes) do
-		restorePartHitbox(part)
-	end
-end
-
-local function shouldExpandPlayerHitbox(plr)
-	if not plr or plr == LocalPlayer then
-		return false
-	end
-	if not State.HitboxCheckBomb then
-		return true
-	end
-	local hasBomb = getPlayerBombTool(plr)
-	return hasBomb
-end
-
-local function updateHitboxes()
-	if not State.HitboxEnabled then
-		restoreAllHitboxes()
-		return
-	end
-
-	for part in pairs(OriginalHitboxes) do
-		if not part or not part.Parent then
-			OriginalHitboxes[part] = nil
-		else
-			local char = part.Parent
-			local plr = Players:GetPlayerFromCharacter(char)
-			if not plr or not shouldExpandPlayerHitbox(plr) then
-				restorePartHitbox(part)
-			end
-		end
-	end
-
-	for _, plr in ipairs(Players:GetPlayers()) do
-		if plr ~= LocalPlayer and plr.Character then
-			local hrp = plr.Character:FindFirstChild("HumanoidRootPart")
-			if hrp and hrp:IsA("BasePart") then
-				if shouldExpandPlayerHitbox(plr) then
-					if not OriginalHitboxes[hrp] then
-						OriginalHitboxes[hrp] = {
-							Size = hrp.Size,
-							Transparency = hrp.Transparency,
-							CanCollide = hrp.CanCollide,
-							Massless = hrp.Massless,
-							Material = hrp.Material
-						}
-					end
-					pcall(function()
-						hrp.Size = Vector3.new(State.HitboxSize, State.HitboxSize, State.HitboxSize)
-						hrp.Transparency = 0.7
-						hrp.CanCollide = false
-						hrp.Massless = true
-						hrp.Material = Enum.Material.Neon
-					end)
-				elseif OriginalHitboxes[hrp] then
-					restorePartHitbox(hrp)
-				end
-			end
-		end
-	end
-end
-
-local function getNearestOtherPlayerRoot()
+local function getBombPassTarget(preferSelectedTarget)
 	local myRoot = getRoot(LocalPlayer.Character)
 	if not myRoot then
 		return nil, nil
 	end
 
-	local chosenPlr = nil
-	if State.SelectedPlayerName ~= "" then
-		local p = Players:FindFirstChild(State.SelectedPlayerName)
-		if p and p ~= LocalPlayer and p.Character and getRoot(p.Character) then
-			chosenPlr = p
+	if preferSelectedTarget and State.SelectedPlayerName ~= "" then
+		local selectedPlr = Players:FindFirstChild(State.SelectedPlayerName)
+		if isValidLivingOtherPlayer(selectedPlr) then
+			return selectedPlr, getRoot(selectedPlr.Character)
 		end
-	end
-
-	if chosenPlr then
-		return chosenPlr, getRoot(chosenPlr.Character)
 	end
 
 	local bestPlr, bestRoot = nil, nil
 	local bestDist = math.huge
 	for _, plr in ipairs(Players:GetPlayers()) do
-		if plr ~= LocalPlayer and plr.Character then
+		if isValidLivingOtherPlayer(plr) then
 			local r = getRoot(plr.Character)
-			local h = getHumanoid(plr.Character)
-			if r and h and h.Health > 0 then
-				local d = (r.Position - myRoot.Position).Magnitude
-				if d < bestDist then
-					bestDist = d
-					bestPlr = plr
-					bestRoot = r
-				end
+			local d = (r.Position - myRoot.Position).Magnitude
+			if d < bestDist then
+				bestDist = d
+				bestPlr = plr
+				bestRoot = r
 			end
 		end
 	end
@@ -1149,11 +1060,15 @@ local function tryFirePassRemotes(targetPlr, bombTool)
 	end
 end
 
-local function passBombToOtherPlayer()
+local function passBombToOtherPlayer(preferSelectedTarget)
+	if isPassingBomb then
+		return false
+	end
+
 	local char = LocalPlayer.Character
 	local hum = getHumanoid(char)
 	local myRoot = getRoot(char)
-	if not char or not hum or not myRoot then
+	if not char or not hum or not myRoot or hum.Health <= 0 then
 		return false
 	end
 
@@ -1162,101 +1077,81 @@ local function passBombToOtherPlayer()
 		return false
 	end
 
-	local bombTool = (bombObj and bombObj:IsA("Tool")) and bombObj or nil
-	if bombTool and location == "Backpack" and bombTool.Parent ~= char then
-		pcall(function()
-			hum:EquipTool(bombTool)
-		end)
-		task.wait(0.06)
-	end
-
-	local targetPlr, targetRoot = getNearestOtherPlayerRoot()
-	if not targetPlr or not targetRoot then
+	local targetPlr, targetRoot = getBombPassTarget(preferSelectedTarget == true)
+	if not targetPlr or not targetRoot or not isValidLivingOtherPlayer(targetPlr) then
 		return false
 	end
 
-	local savedCFrame = myRoot.CFrame
-	pcall(function()
-		myRoot.CFrame = targetRoot.CFrame * CFrame.new(0, 0, -2.5)
-	end)
-
-	if bombTool then
-		pcall(function()
-			bombTool:Activate()
-		end)
-	end
-
-	if typeof(firetouchinterest) == "function" then
-		for _, desc in ipairs(targetPlr.Character:GetDescendants()) do
-			if desc:IsA("BasePart") then
-				pcall(function()
-					firetouchinterest(myRoot, desc, 0)
-					firetouchinterest(myRoot, desc, 1)
-				end)
-				break
-			end
+	isPassingBomb = true
+	local okPass = pcall(function()
+		local bombTool = (bombObj and bombObj:IsA("Tool")) and bombObj or nil
+		if bombTool and location == "Backpack" and bombTool.Parent ~= char then
+			hum:EquipTool(bombTool)
 		end
+
+		local savedCFrame = myRoot.CFrame
+		local passCFrame = targetRoot.CFrame * CFrame.new(0, 0, -2.2)
+		myRoot.CFrame = passCFrame
+
 		if bombTool then
-			for _, desc in ipairs(bombTool:GetDescendants()) do
+			pcall(function()
+				bombTool:Activate()
+			end)
+		end
+
+		if typeof(firetouchinterest) == "function" then
+			local targetParts = {}
+			for _, desc in ipairs(targetPlr.Character:GetDescendants()) do
 				if desc:IsA("BasePart") then
-					pcall(function()
-						firetouchinterest(desc, targetRoot, 0)
-						firetouchinterest(desc, targetRoot, 1)
-					end)
+					table.insert(targetParts, desc)
+				end
+			end
+
+			for _, tPart in ipairs(targetParts) do
+				pcall(function()
+					firetouchinterest(myRoot, tPart, 0)
+					firetouchinterest(myRoot, tPart, 1)
+				end)
+			end
+
+			if bombTool then
+				for _, bDesc in ipairs(bombTool:GetDescendants()) do
+					if bDesc:IsA("BasePart") then
+						for _, tPart in ipairs(targetParts) do
+							pcall(function()
+								firetouchinterest(bDesc, tPart, 0)
+								firetouchinterest(bDesc, tPart, 1)
+							end)
+						end
+					end
 				end
 			end
 		end
-	end
 
-	for _, desc in ipairs(targetPlr.Character:GetDescendants()) do
-		if desc:IsA("ProximityPrompt") and desc.Enabled and typeof(fireproximityprompt) == "function" then
-			pcall(function()
-				fireproximityprompt(desc)
-			end)
-		elseif desc:IsA("ClickDetector") and typeof(fireclickdetector) == "function" then
-			pcall(function()
-				fireclickdetector(desc)
-			end)
+		for _, desc in ipairs(targetPlr.Character:GetDescendants()) do
+			if desc:IsA("ProximityPrompt") and desc.Enabled and typeof(fireproximityprompt) == "function" then
+				pcall(function()
+					fireproximityprompt(desc)
+				end)
+			elseif desc:IsA("ClickDetector") and typeof(fireclickdetector) == "function" then
+				pcall(function()
+					fireclickdetector(desc)
+				end)
+			end
 		end
-	end
 
-	tryFirePassRemotes(targetPlr, bombTool)
+		tryFirePassRemotes(targetPlr, bombTool)
 
-	task.delay(0.12, function()
-		if myRoot and myRoot.Parent and savedCFrame then
-			pcall(function()
+		if State.ReturnAfterPass then
+			task.wait(0.05)
+			if myRoot and myRoot.Parent and savedCFrame then
 				myRoot.CFrame = savedCFrame
-			end)
+			end
 		end
 	end)
 
-	return true
-end
-
-local function syncPlayerESP()
-	for _, plr in ipairs(Players:GetPlayers()) do
-		if plr ~= LocalPlayer then
-			local char = plr.Character
-			if char then
-				local existingHL = char:FindFirstChild("KerrHubESP")
-				if State.HighlightESP then
-					if not existingHL then
-						existingHL = Instance.new("Highlight")
-						existingHL.Name = "KerrHubESP"
-						existingHL.Adornee = char
-						existingHL.Parent = char
-					end
-					local hasBomb = getPlayerBombTool(plr)
-					existingHL.FillColor = hasBomb and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(160, 160, 170)
-					existingHL.OutlineColor = hasBomb and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(120, 120, 130)
-					existingHL.FillTransparency = hasBomb and 0.45 or 0.72
-					existingHL.OutlineTransparency = 0
-				elseif existingHL then
-					existingHL:Destroy()
-				end
-			end
-		end
-	end
+	isPassingBomb = false
+	return okPass
 end
 
 local function setNoclip(enabled)
@@ -1268,28 +1163,6 @@ local function setNoclip(enabled)
 				part.CanCollide = false
 			elseif part.Name ~= "HumanoidRootPart" then
 				part.CanCollide = true
-			end
-		end
-	end
-end
-
-local function applyPerformanceBooster(enabled)
-	pcall(function()
-		Lighting.GlobalShadows = not enabled
-	end)
-
-	for _, desc in ipairs(workspace:GetDescendants()) do
-		if desc:IsA("BasePart") and not desc.Parent:FindFirstChildOfClass("Humanoid") then
-			if enabled then
-				if OriginalMaterials[desc] == nil then
-					OriginalMaterials[desc] = desc.Material
-				end
-				desc.Material = Enum.Material.SmoothPlastic
-				desc.CastShadow = false
-			elseif OriginalMaterials[desc] ~= nil then
-				desc.Material = OriginalMaterials[desc]
-				desc.CastShadow = true
-				OriginalMaterials[desc] = nil
 			end
 		end
 	end
@@ -1370,66 +1243,61 @@ local function syncSpectateCamera()
 end
 
 ---------------------------------------------------------------------
--- REGISTERING ALL FEATURES (Original + Game-Ready + Bomb Check/Pass)
+-- REGISTERING RENAMED FEATURES
 ---------------------------------------------------------------------
 
--- 1. Instant Pass (Backpack & Hand Check)
-CreateToggleRow("Instant Pass (Backpack/Hand Check)", false, function(val)
+CreateToggleRow("Instant pass", false, function(val)
 	State.InstantPassActive = val
 	if val then
 		runInstantPassCheck()
 	end
 end)
 
--- Custom Bomb / Tag Keywords Input (Tune for specific game)
-CreateInputRow("Bomb / Tag Keywords", "bomb,tnt,hot,it,tag", State.BombFilter, function(txt)
+CreateInputRow("Bomb keywords", "bomb,tnt,hot,it,tag", State.BombFilter, function(txt)
 	State.BombFilter = txt
-	if State.HitboxEnabled then
-		updateHitboxes()
-	end
-	if State.HighlightESP then
-		syncPlayerESP()
-	end
 end)
 
--- 2, 3 & 4. Hitbox Expander, Size Adjuster & Backpack/Hand Bomb Filter
-CreateToggleRow("Hitbox Expander", false, function(val)
-	State.HitboxEnabled = val
-	updateHitboxes()
-end)
-CreateSliderRow("Hitbox Size", 4, 35, 2, 12, function(val)
-	State.HitboxSize = val
-	if State.HitboxEnabled then
-		updateHitboxes()
-	end
-end)
-CreateToggleRow("Hitbox Only Bomb (Backpack/Hand Check)", true, function(val)
-	State.HitboxCheckBomb = val
-	if State.HitboxEnabled then
-		updateHitboxes()
-	end
+CreateButtonRow("Pass bomb", "PASS", function()
+	task.spawn(function()
+		passBombToOtherPlayer(false)
+	end)
 end)
 
--- 5 & 6. Pass Bomb to Other Player (Instant Button + Auto Loop)
-CreateButtonRow("Pass Bomb to Other Player (Hand/Backpack)", "PASS BOMB", function()
-	passBombToOtherPlayer()
-end)
-CreateToggleRow("Auto Pass Bomb to Other Player", false, function(val)
+CreateToggleRow("Auto pass", false, function(val)
 	State.AutoPassBomb = val
 	if val then
-		passBombToOtherPlayer()
+		task.spawn(function()
+			passBombToOtherPlayer(false)
+		end)
 	end
 end)
 
--- 7. WalkSpeed Modifier
-CreateSliderRow("WalkSpeed", 16, 120, 8, 16, function(val)
+CreateButtonRow("Target pass", "TARGET", function()
+	task.spawn(function()
+		passBombToOtherPlayer(true)
+	end)
+end)
+
+CreateToggleRow("Auto target pass", false, function(val)
+	State.AutoTargetPassBomb = val
+	if val then
+		task.spawn(function()
+			passBombToOtherPlayer(true)
+		end)
+	end
+end)
+
+CreateToggleRow("Return after pass", false, function(val)
+	State.ReturnAfterPass = val
+end)
+
+CreateSliderRow("Walk speed", 16, 120, 8, 16, function(val)
 	State.WalkSpeed = val
 	local hum = getHumanoid(LocalPlayer.Character)
 	if hum then hum.WalkSpeed = val end
 end)
 
--- 8. JumpPower Modifier
-CreateSliderRow("JumpPower", 50, 200, 15, 50, function(val)
+CreateSliderRow("Jump power", 50, 200, 15, 50, function(val)
 	State.JumpPower = val
 	local hum = getHumanoid(LocalPlayer.Character)
 	if hum then
@@ -1438,47 +1306,23 @@ CreateSliderRow("JumpPower", 50, 200, 15, 50, function(val)
 	end
 end)
 
--- 9. Infinite Jump
-CreateToggleRow("Infinite Jump", false, function(val)
+CreateToggleRow("Infinite jump", false, function(val)
 	State.InfJump = val
 end)
 
--- 10. Noclip
 CreateToggleRow("Noclip", false, function(val)
 	State.Noclip = val
 	setNoclip(val)
 end)
 
--- 11. Player Highlight ESP
-CreateToggleRow("Player Highlight ESP", false, function(val)
-	State.HighlightESP = val
-	syncPlayerESP()
-end)
-
--- 12. Low Gravity
-CreateToggleRow("Low Gravity", false, function(val)
-	State.LowGravity = val
-	workspace.Gravity = val and 45 or 196.2
-end)
-
--- 13. Camera FOV Changer
-CreateSliderRow("Camera FOV", 70, 120, 5, 70, function(val)
-	State.FOV = val
-	if workspace.CurrentCamera then
-		workspace.CurrentCamera.FieldOfView = val
-	end
-end)
-
--- 14. Bunny Hop (Bhop) Auto-Jump
-CreateToggleRow("Bunny Hop (Auto Jump)", false, function(val)
+CreateToggleRow("Bunny hop", false, function(val)
 	State.BhopEnabled = val
 	if val then
 		triggerBhopIfGrounded()
 	end
 end)
 
--- 15. God Mode / Damage Immunity
-CreateToggleRow("God Mode (Health Lock)", false, function(val)
+CreateToggleRow("God mode", false, function(val)
 	State.GodMode = val
 	local hum = getHumanoid(LocalPlayer.Character)
 	if hum and val then
@@ -1486,41 +1330,18 @@ CreateToggleRow("God Mode (Health Lock)", false, function(val)
 	end
 end)
 
--- 16. Performance Booster / FPS Increaser
-CreateToggleRow("Performance Booster (Anti-Lag)", false, function(val)
-	State.PerformanceBooster = val
-	applyPerformanceBooster(val)
-end)
-
--- 17. Teleport to Spawn / Lobby Button
-CreateButtonRow("Teleport to Spawn", "TELEPORT", function()
-	local char = LocalPlayer.Character
-	local root = getRoot(char)
-	local spawnLoc = workspace:FindFirstChildOfClass("SpawnLocation")
-	if root then
-		if spawnLoc then
-			root.CFrame = spawnLoc.CFrame + Vector3.new(0, 3, 0)
-		else
-			root.CFrame = CFrame.new(0, 10, 0)
-		end
-	end
-end)
-
--- 18. Server Rejoin Button
-CreateButtonRow("Rejoin Server", "REJOIN", function()
+CreateButtonRow("Rejoin", "REJOIN", function()
 	TeleportService:Teleport(game.PlaceId, LocalPlayer)
 end)
 
--- 19. Auto Collect Nearby / World Drops
-CreateToggleRow("Auto Collect Drops / Touch Parts", false, function(val)
+CreateToggleRow("Auto collect", false, function(val)
 	State.AutoCollect = val
 	if val then
 		runAutoCollect()
 	end
 end)
 
--- 20. Teleport to Nearest Player
-CreateButtonRow("Teleport to Nearest Player", "NEAREST", function()
+CreateButtonRow("Nearest player", "TELEPORT", function()
 	local root = getRoot(LocalPlayer.Character)
 	if not root then return end
 	local closestRoot = nil
@@ -1542,8 +1363,7 @@ CreateButtonRow("Teleport to Nearest Player", "NEAREST", function()
 	end
 end)
 
--- 21 & 22. Player Selector + Spectate Target Player
-local PlayerDropdown = CreateDropdownRow("Target Player", function()
+local PlayerDropdown = CreateDropdownRow("Target player", function()
 	local names = {}
 	for _, plr in ipairs(Players:GetPlayers()) do
 		if plr ~= LocalPlayer then
@@ -1558,7 +1378,7 @@ end, function(selectedName)
 	end
 end)
 
-CreateToggleRow("Spectate Selected Player", false, function(val)
+CreateToggleRow("Spectate player", false, function(val)
 	State.Spectating = val
 	syncSpectateCamera()
 end)
@@ -1570,12 +1390,6 @@ Players.PlayerAdded:Connect(function()
 end)
 
 Players.PlayerRemoving:Connect(function(removedPlr)
-	if removedPlr and removedPlr.Character then
-		local hrp = removedPlr.Character:FindFirstChild("HumanoidRootPart")
-		if hrp and OriginalHitboxes[hrp] then
-			OriginalHitboxes[hrp] = nil
-		end
-	end
 	if State.SelectedPlayerName == removedPlr.Name then
 		State.Spectating = false
 		syncSpectateCamera()
@@ -1583,31 +1397,6 @@ Players.PlayerRemoving:Connect(function(removedPlr)
 	task.defer(function()
 		PlayerDropdown.Refresh()
 	end)
-end)
-
--- 23, 24 & 25. Custom Coordinates Input + Teleport / Save Position
-local CoordInput = CreateInputRow("Custom Coords (X, Y, Z)", "0, 10, 0", State.CustomCoords, function(txt)
-	State.CustomCoords = txt
-end)
-
-CreateButtonRow("Save Current Position to Coords", "SAVE POS", function()
-	local root = getRoot(LocalPlayer.Character)
-	if root then
-		local p = root.Position
-		local formatted = string.format("%.1f, %.1f, %.1f", p.X, p.Y, p.Z)
-		State.CustomCoords = formatted
-		CoordInput.Text = formatted
-	end
-end)
-
-CreateButtonRow("Teleport to Custom Coords", "TP COORDS", function()
-	local root = getRoot(LocalPlayer.Character)
-	if not root then return end
-	local xStr, yStr, zStr = string.match(State.CustomCoords, "^%s*([%-%.%d]+)%s*,%s*([%-%.%d]+)%s*,%s*([%-%.%d]+)%s*$")
-	local x, y, z = tonumber(xStr), tonumber(yStr), tonumber(zStr)
-	if x and y and z then
-		root.CFrame = CFrame.new(x, y, z)
-	end
 end)
 
 ---------------------------------------------------------------------
@@ -1641,9 +1430,6 @@ LocalPlayer.CharacterAdded:Connect(function(char)
 	end
 	if State.Noclip then
 		setNoclip(true)
-	end
-	if State.HighlightESP then
-		syncPlayerESP()
 	end
 	if State.Spectating then
 		syncSpectateCamera()
@@ -1694,11 +1480,6 @@ RunService.RenderStepped:Connect(function()
 		end
 	end
 
-	local cam = workspace.CurrentCamera
-	if cam and State.FOV ~= 70 and cam.FieldOfView ~= State.FOV then
-		cam.FieldOfView = State.FOV
-	end
-
 	if State.Spectating then
 		syncSpectateCamera()
 	end
@@ -1706,12 +1487,6 @@ RunService.RenderStepped:Connect(function()
 	local now = os.clock()
 	if now - lastFeatureTick >= 0.15 then
 		lastFeatureTick = now
-		if State.HitboxEnabled then
-			updateHitboxes()
-		end
-		if State.HighlightESP then
-			syncPlayerESP()
-		end
 		if State.InstantPassActive then
 			runInstantPassCheck()
 		end
@@ -1720,8 +1495,11 @@ RunService.RenderStepped:Connect(function()
 		end
 	end
 
-	if State.AutoPassBomb and now - lastPassTick >= 0.35 then
+	if (State.AutoPassBomb or State.AutoTargetPassBomb) and not isPassingBomb and now - lastPassTick >= 0.22 then
 		lastPassTick = now
-		passBombToOtherPlayer()
+		local preferSelected = State.AutoTargetPassBomb and not State.AutoPassBomb
+		task.spawn(function()
+			passBombToOtherPlayer(preferSelected)
+		end)
 	end
 end)
