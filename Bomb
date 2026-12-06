@@ -1,4 +1,4 @@
--- Kerr hub Black & White Aesthetic UI Design (Clean Renamed Features + All Features Working)
+-- Kerr hub Black & White Aesthetic UI Design (Home & Movement Tabs + Auto Bomb Carrier in Target Player List + Accurate Auto Pass)
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -33,8 +33,10 @@ local State = {
 	GodMode = false,
 	Spectating = false,
 	SelectedPlayerName = "",
+	AutoPickBombCarrier = false,
 	AutoCollect = false,
-	BombFilter = "bomb,tnt,c4,grenade,explosive,pass,hot,tick,it,tag"
+	BombFilter = "bomb,tnt,c4,grenade,explosive,pass,hot,tick,it,tag",
+	ActiveTab = "HOME"
 }
 
 -- Safe folder creation helper
@@ -286,7 +288,7 @@ CloseStroke.Transparency = 0.72
 CloseStroke.Thickness = 1
 CloseStroke.Parent = CloseButton
 
--- Left Slim Monochrome Rail
+-- Left Slim Monochrome Rail (Home & Movement Tabs)
 local Rail = Instance.new("Frame")
 Rail.Name = "Rail"
 Rail.Size = UDim2.new(0, 168, 1, -63)
@@ -305,7 +307,7 @@ RailDivider.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 RailDivider.BackgroundTransparency = 0.88
 RailDivider.BorderSizePixel = 0
 RailDivider.ZIndex = 4
-RailDivider.Parent = Rail
+Rail.Parent = Rail
 
 local NavTitle = Instance.new("TextLabel")
 NavTitle.Name = "NavTitle"
@@ -320,37 +322,40 @@ NavTitle.TextXAlignment = Enum.TextXAlignment.Left
 NavTitle.ZIndex = 4
 NavTitle.Parent = Rail
 
-local ActiveNavButton = Instance.new("TextButton")
-ActiveNavButton.Name = "MainNav"
-ActiveNavButton.Size = UDim2.new(1, -20, 0, 36)
-ActiveNavButton.Position = UDim2.fromOffset(10, 40)
-ActiveNavButton.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-ActiveNavButton.BorderSizePixel = 0
-ActiveNavButton.Text = "   MAIN"
-ActiveNavButton.TextColor3 = Color3.fromRGB(10, 10, 12)
-ActiveNavButton.TextSize = 12
-ActiveNavButton.Font = Enum.Font.GothamBold
-ActiveNavButton.TextXAlignment = Enum.TextXAlignment.Left
-ActiveNavButton.AutoButtonColor = false
-ActiveNavButton.ZIndex = 4
-ActiveNavButton.Parent = Rail
+local function createTabButton(name, labelText, yOffset)
+	local btn = Instance.new("TextButton")
+	btn.Name = name
+	btn.Size = UDim2.new(1, -20, 0, 36)
+	btn.Position = UDim2.fromOffset(10, yOffset)
+	btn.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
+	btn.BackgroundTransparency = 0.2
+	btn.BorderSizePixel = 0
+	btn.Text = "   " .. labelText
+	btn.TextColor3 = Color3.fromRGB(215, 215, 222)
+	btn.TextSize = 12
+	btn.Font = Enum.Font.GothamBold
+	btn.TextXAlignment = Enum.TextXAlignment.Left
+	btn.AutoButtonColor = false
+	btn.ZIndex = 4
+	btn.Parent = Rail
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
 
-local ActiveNavCorner = Instance.new("UICorner")
-ActiveNavCorner.CornerRadius = UDim.new(0, 8)
-ActiveNavCorner.Parent = ActiveNavButton
+	local indicator = Instance.new("Frame")
+	indicator.Name = "ActiveIndicator"
+	indicator.Size = UDim2.fromOffset(4, 16)
+	indicator.Position = UDim2.fromOffset(8, 10)
+	indicator.BackgroundColor3 = Color3.fromRGB(10, 10, 12)
+	indicator.BorderSizePixel = 0
+	indicator.Visible = false
+	indicator.ZIndex = 5
+	indicator.Parent = btn
+	Instance.new("UICorner", indicator).CornerRadius = UDim.new(1, 0)
 
-local ActiveIndicator = Instance.new("Frame")
-ActiveIndicator.Name = "ActiveIndicator"
-ActiveIndicator.Size = UDim2.fromOffset(4, 16)
-ActiveIndicator.Position = UDim2.fromOffset(8, 10)
-ActiveIndicator.BackgroundColor3 = Color3.fromRGB(10, 10, 12)
-ActiveIndicator.BorderSizePixel = 0
-ActiveIndicator.ZIndex = 5
-ActiveIndicator.Parent = ActiveNavButton
+	return btn, indicator
+end
 
-local IndicatorCorner = Instance.new("UICorner")
-IndicatorCorner.CornerRadius = UDim.new(1, 0)
-IndicatorCorner.Parent = ActiveIndicator
+local HomeNavButton, HomeIndicator = createTabButton("HomeNav", "HOME", 40)
+local MovementNavButton, MovementIndicator = createTabButton("MovementNav", "MOVEMENT", 84)
 
 local FooterInfo = Instance.new("TextLabel")
 FooterInfo.Name = "FooterInfo"
@@ -383,7 +388,7 @@ ContentLayout.Padding = UDim.new(0, 10)
 ContentLayout.SortOrder = Enum.SortOrder.LayoutOrder
 ContentLayout.Parent = ContentArea
 
--- Live search filtering helper for elements inside ContentArea
+-- Live search + tab filtering helper for elements inside ContentArea
 local function matchesSearchQuery(instanceObj, queryLower)
 	if queryLower == "" then
 		return true
@@ -415,10 +420,37 @@ local function filterContentElements()
 	local queryLower = string.lower((string.gsub(SearchBox.Text, "^%s*(.-)%s*$", "%1")))
 	for _, child in ipairs(ContentArea:GetChildren()) do
 		if child:IsA("GuiObject") then
-			child.Visible = matchesSearchQuery(child, queryLower)
+			local rowTab = child:GetAttribute("Tab") or "HOME"
+			local matchesTab = (rowTab == State.ActiveTab) or (queryLower ~= "")
+			child.Visible = matchesTab and matchesSearchQuery(child, queryLower)
 		end
 	end
 end
+
+local function setActiveTab(tabName)
+	State.ActiveTab = tabName
+	local isHome = (tabName == "HOME")
+
+	HomeNavButton.BackgroundColor3 = isHome and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(24, 24, 28)
+	HomeNavButton.BackgroundTransparency = isHome and 0 or 0.2
+	HomeNavButton.TextColor3 = isHome and Color3.fromRGB(10, 10, 12) or Color3.fromRGB(215, 215, 222)
+	HomeIndicator.Visible = isHome
+
+	MovementNavButton.BackgroundColor3 = (not isHome) and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(24, 24, 28)
+	MovementNavButton.BackgroundTransparency = (not isHome) and 0 or 0.2
+	MovementNavButton.TextColor3 = (not isHome) and Color3.fromRGB(10, 10, 12) or Color3.fromRGB(215, 215, 222)
+	MovementIndicator.Visible = not isHome
+
+	filterContentElements()
+end
+
+HomeNavButton.MouseButton1Click:Connect(function()
+	setActiveTab("HOME")
+end)
+
+MovementNavButton.MouseButton1Click:Connect(function()
+	setActiveTab("MOVEMENT")
+end)
 
 SearchBox.Focused:Connect(function()
 	TweenService:Create(SearchStroke, TweenInfo.new(0.15), { Transparency = 0.25 }):Play()
@@ -458,7 +490,7 @@ local function makeDraggable(targetFrame, onTap)
 	end)
 
 	targetFrame.InputChanged:Connect(function(input)
-		if dragging and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType.MouseMovement) then
+		if dragging and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseMovement) then
 			activeInput = input
 		end
 	end)
@@ -535,9 +567,10 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 end)
 
 -- Monochrome UI Row Builders
-local function CreateToggleRow(titleText, defaultState, callback)
+local function CreateToggleRow(titleText, defaultState, tabName, callback)
 	local Row = Instance.new("Frame")
 	Row.Name = titleText
+	Row:SetAttribute("Tab", tabName or "HOME")
 	Row.Size = UDim2.new(1, -12, 0, 44)
 	Row.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
 	Row.BackgroundTransparency = 0.18
@@ -591,9 +624,10 @@ local function CreateToggleRow(titleText, defaultState, callback)
 	end)
 end
 
-local function CreateSliderRow(titleText, minVal, maxVal, step, defaultVal, callback)
+local function CreateSliderRow(titleText, minVal, maxVal, step, defaultVal, tabName, callback)
 	local Row = Instance.new("Frame")
 	Row.Name = titleText
+	Row:SetAttribute("Tab", tabName or "HOME")
 	Row.Size = UDim2.new(1, -12, 0, 48)
 	Row.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
 	Row.BackgroundTransparency = 0.18
@@ -652,9 +686,10 @@ local function CreateSliderRow(titleText, minVal, maxVal, step, defaultVal, call
 	end)
 end
 
-local function CreateButtonRow(titleText, btnText, callback)
+local function CreateButtonRow(titleText, btnText, tabName, callback)
 	local Row = Instance.new("Frame")
 	Row.Name = titleText
+	Row:SetAttribute("Tab", tabName or "HOME")
 	Row.Size = UDim2.new(1, -12, 0, 44)
 	Row.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
 	Row.BackgroundTransparency = 0.18
@@ -693,9 +728,10 @@ local function CreateButtonRow(titleText, btnText, callback)
 	ActionBtn.MouseButton1Click:Connect(callback)
 end
 
-local function CreateInputRow(titleText, placeholderText, defaultText, callback)
+local function CreateInputRow(titleText, placeholderText, defaultText, tabName, callback)
 	local Row = Instance.new("Frame")
 	Row.Name = titleText
+	Row:SetAttribute("Tab", tabName or "HOME")
 	Row.Size = UDim2.new(1, -12, 0, 44)
 	Row.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
 	Row.BackgroundTransparency = 0.18
@@ -749,9 +785,10 @@ local function CreateInputRow(titleText, placeholderText, defaultText, callback)
 	return InputBox
 end
 
-local function CreateDropdownRow(titleText, getOptionsFn, callback)
+local function CreateDropdownRow(titleText, getOptionsFn, tabName, callback)
 	local Row = Instance.new("Frame")
 	Row.Name = titleText
+	Row:SetAttribute("Tab", tabName or "HOME")
 	Row.Size = UDim2.new(1, -12, 0, 44)
 	Row.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
 	Row.BackgroundTransparency = 0.18
@@ -813,7 +850,11 @@ local function CreateDropdownRow(titleText, getOptionsFn, callback)
 		Refresh = function()
 			local opts = getOptionsFn()
 			if typeof(opts) == "table" and #opts > 0 then
-				if not table.find(opts, currentSelected) then
+				if State.SelectedPlayerName ~= "" and table.find(opts, State.SelectedPlayerName) then
+					currentSelected = State.SelectedPlayerName
+					index = table.find(opts, currentSelected) or 1
+					CycleBtn.Text = currentSelected
+				elseif not table.find(opts, currentSelected) then
 					index = 1
 					currentSelected = tostring(opts[1])
 					CycleBtn.Text = currentSelected
@@ -832,6 +873,143 @@ local function CreateDropdownRow(titleText, getOptionsFn, callback)
 		GetValue = function()
 			return currentSelected
 		end
+	}
+end
+
+local function CreatePlayerListRow(titleText, tabName, onSelectPlayer, onToggleAutoCarrier)
+	local Row = Instance.new("Frame")
+	Row.Name = titleText
+	Row:SetAttribute("Tab", tabName or "HOME")
+	Row.Size = UDim2.new(1, -12, 0, 74)
+	Row.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
+	Row.BackgroundTransparency = 0.18
+	Row.BorderSizePixel = 0
+	Row.ZIndex = 4
+	Row.Parent = ContentArea
+	Instance.new("UICorner", Row).CornerRadius = UDim.new(0, 8)
+
+	local Stroke = Instance.new("UIStroke", Row)
+	Stroke.Color = Color3.fromRGB(255, 255, 255)
+	Stroke.Transparency = 0.88
+	Stroke.Thickness = 1
+
+	local Label = Instance.new("TextLabel", Row)
+	Label.Size = UDim2.new(1, -170, 0, 22)
+	Label.Position = UDim2.fromOffset(14, 6)
+	Label.BackgroundTransparency = 1
+	Label.Text = titleText
+	Label.TextColor3 = Color3.fromRGB(235, 235, 240)
+	Label.Font = Enum.Font.GothamMedium
+	Label.TextSize = 13
+	Label.TextXAlignment = Enum.TextXAlignment.Left
+	Label.ZIndex = 5
+
+	local AutoCarrierBtn = Instance.new("TextButton", Row)
+	AutoCarrierBtn.Name = "AutoCarrierToggle"
+	AutoCarrierBtn.Size = UDim2.fromOffset(142, 22)
+	AutoCarrierBtn.Position = UDim2.new(1, -154, 0, 6)
+	AutoCarrierBtn.BackgroundColor3 = State.AutoPickBombCarrier and Color3.fromRGB(240, 240, 245) or Color3.fromRGB(28, 28, 34)
+	AutoCarrierBtn.Text = State.AutoPickBombCarrier and "AUTO CARRIER: ON" or "AUTO CARRIER: OFF"
+	AutoCarrierBtn.TextColor3 = State.AutoPickBombCarrier and Color3.fromRGB(10, 10, 12) or Color3.fromRGB(215, 215, 222)
+	AutoCarrierBtn.Font = Enum.Font.GothamBold
+	AutoCarrierBtn.TextSize = 10
+	AutoCarrierBtn.AutoButtonColor = false
+	AutoCarrierBtn.ZIndex = 6
+	Instance.new("UICorner", AutoCarrierBtn).CornerRadius = UDim.new(0, 6)
+
+	local autoStroke = Instance.new("UIStroke", AutoCarrierBtn)
+	autoStroke.Color = Color3.fromRGB(255, 255, 255)
+	autoStroke.Transparency = State.AutoPickBombCarrier and 0.1 or 0.72
+	autoStroke.Thickness = 1
+
+	local ListScroll = Instance.new("ScrollingFrame", Row)
+	ListScroll.Name = "PlayerChips"
+	ListScroll.Size = UDim2.new(1, -24, 0, 32)
+	ListScroll.Position = UDim2.fromOffset(12, 34)
+	ListScroll.BackgroundTransparency = 1
+	ListScroll.ScrollBarThickness = 2
+	ListScroll.ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255)
+	ListScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+	ListScroll.AutomaticCanvasSize = Enum.AutomaticSize.X
+	ListScroll.ZIndex = 5
+
+	local ListLayout = Instance.new("UIListLayout", ListScroll)
+	ListLayout.FillDirection = Enum.FillDirection.Horizontal
+	ListLayout.Padding = UDim.new(0, 6)
+	ListLayout.SortOrder = Enum.SortOrder.Name
+
+	local function rebuildList()
+		for _, child in ipairs(ListScroll:GetChildren()) do
+			if child:IsA("TextButton") or child:IsA("TextLabel") then
+				child:Destroy()
+			end
+		end
+
+		local others = {}
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr ~= LocalPlayer then
+				table.insert(others, plr.Name)
+			end
+		end
+		table.sort(others)
+
+		if #others == 0 then
+			local emptyLbl = Instance.new("TextLabel", ListScroll)
+			emptyLbl.Size = UDim2.fromOffset(140, 28)
+			emptyLbl.BackgroundTransparency = 1
+			emptyLbl.Text = "NO OTHER PLAYERS"
+			emptyLbl.TextColor3 = Color3.fromRGB(140, 140, 150)
+			emptyLbl.Font = Enum.Font.GothamMedium
+			emptyLbl.TextSize = 11
+			emptyLbl.TextXAlignment = Enum.TextXAlignment.Left
+			emptyLbl.ZIndex = 6
+			return
+		end
+
+		for _, plrName in ipairs(others) do
+			local isSelected = (State.SelectedPlayerName == plrName)
+			local chip = Instance.new("TextButton", ListScroll)
+			chip.Name = plrName
+			chip.Size = UDim2.fromOffset(math.max(88, #plrName * 8 + 24), 28)
+			chip.BackgroundColor3 = isSelected and Color3.fromRGB(240, 240, 245) or Color3.fromRGB(26, 26, 32)
+			chip.Text = plrName
+			chip.TextColor3 = isSelected and Color3.fromRGB(10, 10, 12) or Color3.fromRGB(235, 235, 240)
+			chip.Font = Enum.Font.GothamBold
+			chip.TextSize = 11
+			chip.AutoButtonColor = false
+			chip.ZIndex = 6
+			Instance.new("UICorner", chip).CornerRadius = UDim.new(0, 6)
+
+			local chipStroke = Instance.new("UIStroke", chip)
+			chipStroke.Color = Color3.fromRGB(255, 255, 255)
+			chipStroke.Transparency = isSelected and 0.1 or 0.72
+			chipStroke.Thickness = 1
+
+			chip.MouseButton1Click:Connect(function()
+				State.SelectedPlayerName = plrName
+				if typeof(onSelectPlayer) == "function" then
+					onSelectPlayer(plrName)
+				end
+				rebuildList()
+			end)
+		end
+	end
+
+	AutoCarrierBtn.MouseButton1Click:Connect(function()
+		State.AutoPickBombCarrier = not State.AutoPickBombCarrier
+		AutoCarrierBtn.BackgroundColor3 = State.AutoPickBombCarrier and Color3.fromRGB(240, 240, 245) or Color3.fromRGB(28, 28, 34)
+		AutoCarrierBtn.Text = State.AutoPickBombCarrier and "AUTO CARRIER: ON" or "AUTO CARRIER: OFF"
+		AutoCarrierBtn.TextColor3 = State.AutoPickBombCarrier and Color3.fromRGB(10, 10, 12) or Color3.fromRGB(215, 215, 222)
+		autoStroke.Transparency = State.AutoPickBombCarrier and 0.1 or 0.72
+		if typeof(onToggleAutoCarrier) == "function" then
+			onToggleAutoCarrier(State.AutoPickBombCarrier)
+		end
+	end)
+
+	rebuildList()
+
+	return {
+		Refresh = rebuildList
 	}
 end
 
@@ -941,6 +1119,54 @@ local function getPlayerBombTool(plr)
 		end
 	end
 	return false, nil, nil
+end
+
+local function findBombCarrierPlayer()
+	local myRoot = getRoot(LocalPlayer.Character)
+	local bestPlr = nil
+	local bestDist = math.huge
+
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if isValidLivingOtherPlayer(plr) then
+			local hasBomb = getPlayerBombTool(plr)
+			if hasBomb then
+				if not myRoot then
+					return plr
+				end
+				local r = getRoot(plr.Character)
+				local d = r and (r.Position - myRoot.Position).Magnitude or math.huge
+				if d < bestDist then
+					bestDist = d
+					bestPlr = plr
+				end
+			end
+		end
+	end
+
+	return bestPlr
+end
+
+local syncSpectateCamera
+local PlayerDropdown
+local PlayerListRow
+
+local function syncBombCarrierTarget()
+	if not State.AutoPickBombCarrier then
+		return
+	end
+	local carrier = findBombCarrierPlayer()
+	if carrier and State.SelectedPlayerName ~= carrier.Name then
+		State.SelectedPlayerName = carrier.Name
+		if PlayerDropdown and typeof(PlayerDropdown.Refresh) == "function" then
+			PlayerDropdown.Refresh()
+		end
+		if PlayerListRow and typeof(PlayerListRow.Refresh) == "function" then
+			PlayerListRow.Refresh()
+		end
+		if State.Spectating and typeof(syncSpectateCamera) == "function" then
+			syncSpectateCamera()
+		end
+	end
 end
 
 local function hasHeldOrBackpackItem()
@@ -1090,7 +1316,9 @@ local function passBombToOtherPlayer(preferSelectedTarget)
 		end
 
 		local savedCFrame = myRoot.CFrame
-		local passCFrame = targetRoot.CFrame * CFrame.new(0, 0, -2.2)
+		local predictedOffset = targetRoot.AssemblyLinearVelocity * 0.06
+		local targetPos = targetRoot.Position + predictedOffset
+		local passCFrame = CFrame.lookAt(targetPos - (targetRoot.CFrame.LookVector * 1.8), targetPos)
 		myRoot.CFrame = passCFrame
 
 		if bombTool then
@@ -1225,7 +1453,7 @@ local function runAutoCollect()
 	end
 end
 
-local function syncSpectateCamera()
+syncSpectateCamera = function()
 	local cam = workspace.CurrentCamera
 	if not cam then return end
 	if State.Spectating and State.SelectedPlayerName ~= "" then
@@ -1243,27 +1471,28 @@ local function syncSpectateCamera()
 end
 
 ---------------------------------------------------------------------
--- REGISTERING RENAMED FEATURES
+-- REGISTERING FEATURES UNDER HOME & MOVEMENT TABS
 ---------------------------------------------------------------------
 
-CreateToggleRow("Instant pass", false, function(val)
+-- HOME TAB FEATURES
+CreateToggleRow("Instant pass", false, "HOME", function(val)
 	State.InstantPassActive = val
 	if val then
 		runInstantPassCheck()
 	end
 end)
 
-CreateInputRow("Bomb keywords", "bomb,tnt,hot,it,tag", State.BombFilter, function(txt)
+CreateInputRow("Bomb keywords", "bomb,tnt,hot,it,tag", State.BombFilter, "HOME", function(txt)
 	State.BombFilter = txt
 end)
 
-CreateButtonRow("Pass bomb", "PASS", function()
+CreateButtonRow("Pass bomb", "PASS", "HOME", function()
 	task.spawn(function()
 		passBombToOtherPlayer(false)
 	end)
 end)
 
-CreateToggleRow("Auto pass", false, function(val)
+CreateToggleRow("Auto pass", false, "HOME", function(val)
 	State.AutoPassBomb = val
 	if val then
 		task.spawn(function()
@@ -1272,76 +1501,65 @@ CreateToggleRow("Auto pass", false, function(val)
 	end
 end)
 
-CreateButtonRow("Target pass", "TARGET", function()
+CreateButtonRow("Target pass", "TARGET", "HOME", function()
 	task.spawn(function()
 		passBombToOtherPlayer(true)
 	end)
 end)
 
-CreateToggleRow("Auto target pass", false, function(val)
+CreateToggleRow("Auto target pass", false, "HOME", function(val)
 	State.AutoTargetPassBomb = val
 	if val then
+		syncBombCarrierTarget()
 		task.spawn(function()
 			passBombToOtherPlayer(true)
 		end)
 	end
 end)
 
-CreateToggleRow("Return after pass", false, function(val)
+CreateToggleRow("Return after pass", false, "HOME", function(val)
 	State.ReturnAfterPass = val
 end)
 
-CreateSliderRow("Walk speed", 16, 120, 8, 16, function(val)
-	State.WalkSpeed = val
-	local hum = getHumanoid(LocalPlayer.Character)
-	if hum then hum.WalkSpeed = val end
-end)
-
-CreateSliderRow("Jump power", 50, 200, 15, 50, function(val)
-	State.JumpPower = val
-	local hum = getHumanoid(LocalPlayer.Character)
-	if hum then
-		hum.UseJumpPower = true
-		hum.JumpPower = val
+PlayerDropdown = CreateDropdownRow("Target player", function()
+	local names = {}
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= LocalPlayer then
+			table.insert(names, plr.Name)
+		end
+	end
+	table.sort(names)
+	return names
+end, "HOME", function(selectedName)
+	State.SelectedPlayerName = selectedName
+	if PlayerListRow and typeof(PlayerListRow.Refresh) == "function" then
+		PlayerListRow.Refresh()
+	end
+	if State.Spectating then
+		syncSpectateCamera()
 	end
 end)
 
-CreateToggleRow("Infinite jump", false, function(val)
-	State.InfJump = val
-end)
-
-CreateToggleRow("Noclip", false, function(val)
-	State.Noclip = val
-	setNoclip(val)
-end)
-
-CreateToggleRow("Bunny hop", false, function(val)
-	State.BhopEnabled = val
-	if val then
-		triggerBhopIfGrounded()
+PlayerListRow = CreatePlayerListRow("Target player list", "HOME", function(selectedName)
+	State.SelectedPlayerName = selectedName
+	if PlayerDropdown and typeof(PlayerDropdown.Refresh) == "function" then
+		PlayerDropdown.Refresh()
+	end
+	if State.Spectating then
+		syncSpectateCamera()
+	end
+end, function(isEnabled)
+	if isEnabled then
+		syncBombCarrierTarget()
 	end
 end)
 
-CreateToggleRow("God mode", false, function(val)
-	State.GodMode = val
-	local hum = getHumanoid(LocalPlayer.Character)
-	if hum and val then
-		hum.Health = hum.MaxHealth
-	end
+CreateToggleRow("Spectate player", false, "HOME", function(val)
+	State.Spectating = val
+	syncSpectateCamera()
 end)
 
-CreateButtonRow("Rejoin", "REJOIN", function()
-	TeleportService:Teleport(game.PlaceId, LocalPlayer)
-end)
-
-CreateToggleRow("Auto collect", false, function(val)
-	State.AutoCollect = val
-	if val then
-		runAutoCollect()
-	end
-end)
-
-CreateButtonRow("Nearest player", "TELEPORT", function()
+CreateButtonRow("Nearest player", "TELEPORT", "HOME", function()
 	local root = getRoot(LocalPlayer.Character)
 	if not root then return end
 	local closestRoot = nil
@@ -1363,39 +1581,78 @@ CreateButtonRow("Nearest player", "TELEPORT", function()
 	end
 end)
 
-local PlayerDropdown = CreateDropdownRow("Target player", function()
-	local names = {}
-	for _, plr in ipairs(Players:GetPlayers()) do
-		if plr ~= LocalPlayer then
-			table.insert(names, plr.Name)
-		end
-	end
-	return names
-end, function(selectedName)
-	State.SelectedPlayerName = selectedName
-	if State.Spectating then
-		syncSpectateCamera()
+CreateToggleRow("Auto collect", false, "HOME", function(val)
+	State.AutoCollect = val
+	if val then
+		runAutoCollect()
 	end
 end)
 
-CreateToggleRow("Spectate player", false, function(val)
-	State.Spectating = val
-	syncSpectateCamera()
+CreateButtonRow("Rejoin", "REJOIN", "HOME", function()
+	TeleportService:Teleport(game.PlaceId, LocalPlayer)
 end)
+
+-- MOVEMENT TAB FEATURES
+CreateSliderRow("Walk speed", 16, 120, 8, 16, "MOVEMENT", function(val)
+	State.WalkSpeed = val
+	local hum = getHumanoid(LocalPlayer.Character)
+	if hum then hum.WalkSpeed = val end
+end)
+
+CreateSliderRow("Jump power", 50, 200, 15, 50, "MOVEMENT", function(val)
+	State.JumpPower = val
+	local hum = getHumanoid(LocalPlayer.Character)
+	if hum then
+		hum.UseJumpPower = true
+		hum.JumpPower = val
+	end
+end)
+
+CreateToggleRow("Infinite jump", false, "MOVEMENT", function(val)
+	State.InfJump = val
+end)
+
+CreateToggleRow("Noclip", false, "MOVEMENT", function(val)
+	State.Noclip = val
+	setNoclip(val)
+end)
+
+CreateToggleRow("Bunny hop", false, "MOVEMENT", function(val)
+	State.BhopEnabled = val
+	if val then
+		triggerBhopIfGrounded()
+	end
+end)
+
+CreateToggleRow("God mode", false, "MOVEMENT", function(val)
+	State.GodMode = val
+	local hum = getHumanoid(LocalPlayer.Character)
+	if hum and val then
+		hum.Health = hum.MaxHealth
+	end
+end)
+
+-- Default active tab
+setActiveTab("HOME")
 
 Players.PlayerAdded:Connect(function()
 	task.defer(function()
 		PlayerDropdown.Refresh()
+		PlayerListRow.Refresh()
+		syncBombCarrierTarget()
 	end)
 end)
 
 Players.PlayerRemoving:Connect(function(removedPlr)
 	if State.SelectedPlayerName == removedPlr.Name then
+		State.SelectedPlayerName = ""
 		State.Spectating = false
 		syncSpectateCamera()
 	end
 	task.defer(function()
 		PlayerDropdown.Refresh()
+		PlayerListRow.Refresh()
+		syncBombCarrierTarget()
 	end)
 end)
 
@@ -1480,6 +1737,10 @@ RunService.RenderStepped:Connect(function()
 		end
 	end
 
+	if State.AutoPickBombCarrier then
+		syncBombCarrierTarget()
+	end
+
 	if State.Spectating then
 		syncSpectateCamera()
 	end
@@ -1495,7 +1756,7 @@ RunService.RenderStepped:Connect(function()
 		end
 	end
 
-	if (State.AutoPassBomb or State.AutoTargetPassBomb) and not isPassingBomb and now - lastPassTick >= 0.22 then
+	if (State.AutoPassBomb or State.AutoTargetPassBomb) and not isPassingBomb and now - lastPassTick >= 0.16 then
 		lastPassTick = now
 		local preferSelected = State.AutoTargetPassBomb and not State.AutoPassBomb
 		task.spawn(function()
