@@ -687,7 +687,7 @@ local function checkAndKickPlayer(player)
     
     if accountAge < 30 then -- Check if account age is less than 30 days (1 month)
         player:Kick("ALT DETECT : Sorry Your account must be 1 MONTH age to use this script,to avoid this system join our discord and verify, Discord link is already copied.")
-setclipboard("https://discord.gg/zpFyqqHr")
+setclipboard("https://discord.gg/QxRKp9wNeE)
     end
 end
 
