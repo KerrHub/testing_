@@ -1,4 +1,4 @@
--- Kerr Hub UI Library (Player Card + Custom Toggle Logo + Big Open Menu + No Main Tab Features + No Transparency + Max 3 Notifications)
+-- Kerr Hub UI Library
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -15,6 +15,7 @@ local DefaultTheme = {
 	CardActive = Color3.fromRGB(38, 42, 56),
 	Stroke = Color3.fromRGB(42, 46, 60),
 	Accent = Color3.fromRGB(99, 102, 241),
+	BrandBlue = Color3.fromRGB(59, 130, 246),
 	Text = Color3.fromRGB(240, 242, 248),
 	SubText = Color3.fromRGB(150, 156, 175),
 	ToggleOff = Color3.fromRGB(52, 56, 72),
@@ -29,6 +30,7 @@ local Theme = {
 	CardActive = DefaultTheme.CardActive,
 	Stroke = DefaultTheme.Stroke,
 	Accent = DefaultTheme.Accent,
+	BrandBlue = DefaultTheme.BrandBlue,
 	Text = DefaultTheme.Text,
 	SubText = DefaultTheme.SubText,
 	ToggleOff = DefaultTheme.ToggleOff,
@@ -136,20 +138,6 @@ local function loadCustomImageAsset(url, cacheFileName)
 		end
 	end
 	return nil
-end
-
-local function getPlayerHeadshot(userId)
-	local fallback = "rbxasset://textures/ui/GuiImagePlaceholder.png"
-	if not userId then
-		return fallback
-	end
-	local ok, content = pcall(function()
-		return Players:GetUserThumbnailAsync(userId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
-	end)
-	if ok and type(content) == "string" and content ~= "" then
-		return content
-	end
-	return fallback
 end
 
 local function addTouchAnimation(guiObject, pressScale, hoverBgColor, activeBgColor, baseBgGetter)
@@ -421,19 +409,73 @@ function Library:CreateWindow(options)
 	})
 
 	local hasSubtitle = subtitleText ~= ""
+	local titlePosY = hasSubtitle and 8 or 0
+	local titleHeight = hasSubtitle and 18 or 48
 
-	create("TextLabel", {
-		Text = titleText,
-		Font = Enum.Font.GothamBold,
-		TextSize = 15,
-		TextColor3 = Theme.Text,
-		TextXAlignment = Enum.TextXAlignment.Left,
+	local titleHolder = create("Frame", {
+		Name = "TitleHolder",
 		BackgroundTransparency = 1,
 		ZIndex = 4,
-		Position = hasSubtitle and UDim2.fromOffset(16, 8) or UDim2.fromOffset(16, 0),
-		Size = hasSubtitle and UDim2.new(0.45, 0, 0, 18) or UDim2.new(0.45, 0, 1, 0),
+		Position = UDim2.fromOffset(16, titlePosY),
+		Size = UDim2.new(0.45, 0, 0, titleHeight),
 		Parent = header,
+	}, {
+		create("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalAlignment = Enum.HorizontalAlignment.Left,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, 4),
+		}),
 	})
+
+	local firstWord, restWords = string.match(titleText, "^(%S+)%s*(.*)$")
+	if firstWord and restWords and restWords ~= "" then
+		create("TextLabel", {
+			Name = "BrandBlueLabel",
+			Text = firstWord,
+			Font = Enum.Font.GothamBold,
+			TextSize = 15,
+			TextColor3 = Theme.BrandBlue,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			BackgroundTransparency = 1,
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.new(0, 0, 1, 0),
+			LayoutOrder = 1,
+			ZIndex = 4,
+			Parent = titleHolder,
+		})
+
+		create("TextLabel", {
+			Name = "BrandWhiteLabel",
+			Text = restWords,
+			Font = Enum.Font.GothamBold,
+			TextSize = 15,
+			TextColor3 = Theme.Text,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			BackgroundTransparency = 1,
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.new(0, 0, 1, 0),
+			LayoutOrder = 2,
+			ZIndex = 4,
+			Parent = titleHolder,
+		})
+	else
+		create("TextLabel", {
+			Name = "BrandBlueLabel",
+			Text = titleText,
+			Font = Enum.Font.GothamBold,
+			TextSize = 15,
+			TextColor3 = Theme.BrandBlue,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			BackgroundTransparency = 1,
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.new(0, 0, 1, 0),
+			LayoutOrder = 1,
+			ZIndex = 4,
+			Parent = titleHolder,
+		})
+	end
 
 	if hasSubtitle then
 		create("TextLabel", {
@@ -963,123 +1005,6 @@ function Library:CreateWindow(options)
 			})
 		end
 
-		function tabObj:AddPlayerCard(cfg)
-			cfg = cfg or {}
-			local targetPlayer = cfg.Player or LocalPlayer
-			local displayName = tostring(cfg.DisplayName or (targetPlayer and targetPlayer.DisplayName) or "Player")
-			local userName = tostring(cfg.UserName or (targetPlayer and targetPlayer.Name) or "Player")
-			local userId = tonumber(cfg.UserId) or (targetPlayer and targetPlayer.UserId) or 0
-			local itemName = cfg.Name or ("Player Card " .. displayName .. " @" .. userName)
-
-			local card = create("Frame", {
-				Name = "PlayerCard",
-				BackgroundColor3 = Theme.Card,
-				Size = UDim2.new(1, 0, 0, 58),
-				Parent = page,
-			}, {
-				corner(8),
-				stroke(Theme.Stroke, 1, 0),
-			})
-
-			local avatarFrame = create("Frame", {
-				Name = "AvatarFrame",
-				BackgroundColor3 = Theme.Sidebar,
-				Position = UDim2.fromOffset(10, 9),
-				Size = UDim2.fromOffset(40, 40),
-				ClipsDescendants = true,
-				Parent = card,
-			}, {
-				corner("round"),
-				stroke(Theme.Accent, 1.5, 0),
-			})
-
-			local avatarStroke = avatarFrame:FindFirstChildOfClass("UIStroke")
-
-			local avatarImage = create("ImageLabel", {
-				Name = "AvatarImage",
-				Image = getPlayerHeadshot(userId),
-				ScaleType = Enum.ScaleType.Crop,
-				BackgroundTransparency = 1,
-				Size = UDim2.fromScale(1, 1),
-				Parent = avatarFrame,
-			}, {
-				corner("round"),
-			})
-
-			local displayLabel = create("TextLabel", {
-				Text = displayName,
-				Font = Enum.Font.GothamBold,
-				TextSize = 13,
-				TextColor3 = Theme.Text,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(58, 9),
-				Size = UDim2.new(1, -148, 0, 18),
-				Parent = card,
-			})
-
-			local metaLabel = create("TextLabel", {
-				Text = string.format("@%s  •  ID: %d", userName, userId),
-				Font = Enum.Font.Gotham,
-				TextSize = 11,
-				TextColor3 = Theme.SubText,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(58, 28),
-				Size = UDim2.new(1, -148, 0, 16),
-				Parent = card,
-			})
-
-			local statusBadge = create("Frame", {
-				Name = "StatusBadge",
-				BackgroundColor3 = Theme.Sidebar,
-				Position = UDim2.new(1, -84, 0.5, -11),
-				Size = UDim2.fromOffset(74, 22),
-				Parent = card,
-			}, {
-				corner("round"),
-				stroke(Theme.Accent, 1, 0),
-			})
-
-			local badgeStroke = statusBadge:FindFirstChildOfClass("UIStroke")
-
-			local statusText = create("TextLabel", {
-				Text = tostring(cfg.Status or "Active"),
-				Font = Enum.Font.GothamBold,
-				TextSize = 11,
-				TextColor3 = Theme.Accent,
-				BackgroundTransparency = 1,
-				Size = UDim2.fromScale(1, 1),
-				Parent = statusBadge,
-			})
-
-			registerAccentElement(function(newAccent)
-				statusText.TextColor3 = newAccent
-				if avatarStroke then
-					avatarStroke.Color = newAccent
-				end
-				if badgeStroke then
-					badgeStroke.Color = newAccent
-				end
-			end)
-
-			addTouchAnimation(card, 0.99, Theme.CardHover, nil, function()
-				return Theme.Card
-			end)
-
-			registerItem(card, itemName)
-			return {
-				SetStatus = function(_, txt)
-					statusText.Text = tostring(txt or "")
-				end,
-				Refresh = function()
-					avatarImage.Image = getPlayerHeadshot(userId)
-				end,
-			}
-		end
-
 		function tabObj:AddButton(cfg)
 			cfg = cfg or {}
 			local itemName = cfg.Name or "Button"
@@ -1230,6 +1155,7 @@ function Library:CreateWindow(options)
 			}
 		end
 
+		-- Single-Row Feature + Slider + Value Readout + On/Off Toggle
 		function tabObj:AddSlider(cfg)
 			cfg = cfg or {}
 			local itemName = cfg.Name or "Slider"
@@ -2142,11 +2068,6 @@ local Win = Library:CreateWindow({
 })
 
 local SettingsTab = Win:CreateTab("Settings")
-
-SettingsTab:AddPlayerCard({
-	Player = LocalPlayer,
-	Status = "Ready",
-})
 
 SettingsTab:AddColorPicker({
 	Name = "Custom Accent",
