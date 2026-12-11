@@ -1,4 +1,4 @@
--- Kerr Hub UI Library (Fixed Layout + Custom Toggle Logo + Auto Icons + Solid UI)
+-- Kerr Hub UI Library (Fixed Layout + Custom Toggle Logo + Solid UI + Settings Only)
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -6,21 +6,6 @@ local CoreGui = game:GetService("CoreGui")
 
 local LocalPlayer = Players.LocalPlayer
 local TOGGLE_LOGO_URL = "https://raw.githubusercontent.com/KerrHub/Kerrhub.png/refs/heads/main/SAVE_20261212_022758.jpg"
-
-local IconRegistry = {
-	settings = "rbxassetid://3926307971",
-	gear = "rbxassetid://3926307971",
-	cog = "rbxassetid://3926307971",
-	palette = "rbxassetid://3926307971",
-	color = "rbxassetid://3926307971",
-	reset = "rbxassetid://3926305904",
-	search = "rbxassetid://3926305904",
-	combat = "rbxassetid://3926307971",
-	sword = "rbxassetid://3926307971",
-	gun = "rbxassetid://3926305904",
-	aim = "rbxassetid://3926307971",
-	shield = "rbxassetid://3926307971",
-}
 
 local DefaultTheme = {
 	Background = Color3.fromRGB(16, 17, 22),
@@ -33,7 +18,6 @@ local DefaultTheme = {
 	Text = Color3.fromRGB(240, 242, 248),
 	SubText = Color3.fromRGB(150, 156, 175),
 	ToggleOff = Color3.fromRGB(52, 56, 72),
-	Disabled = Color3.fromRGB(95, 100, 118),
 }
 
 local Theme = {
@@ -47,7 +31,6 @@ local Theme = {
 	Text = DefaultTheme.Text,
 	SubText = DefaultTheme.SubText,
 	ToggleOff = DefaultTheme.ToggleOff,
-	Disabled = DefaultTheme.Disabled,
 }
 
 local SmoothOut = TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
@@ -57,84 +40,21 @@ local FastOut = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.
 local Library = {}
 Library.__index = Library
 
-local function normalizeAssetId(val)
-	if typeof(val) == "number" then
-		return "rbxassetid://" .. tostring(math.floor(val))
-	end
-	if type(val) ~= "string" then
-		return nil
-	end
-	local trimmed = val:match("^%s*(.-)%s*$")
-	if trimmed == "" then
-		return nil
-	end
-	if trimmed:match("^%d+$") then
-		return "rbxassetid://" .. trimmed
-	end
-	if trimmed:match("^rbxassetid://") or trimmed:match("^rbxthumb://") or trimmed:match("^rbxasset://") then
-		return trimmed
-	end
-	return nil
-end
-
-local function resolveIconAsset(iconInput, customMap)
-	if iconInput == nil or iconInput == false then
-		return nil
-	end
-	if type(iconInput) == "table" then
-		iconInput = iconInput.Icon or iconInput.AssetId or iconInput.Id or iconInput.Name
-	end
-	local direct = normalizeAssetId(iconInput)
-	if direct then
-		return direct
-	end
-	if type(iconInput) == "string" then
-		local key = string.lower(iconInput:match("^%s*(.-)%s*$"))
-		local compact = key:gsub("[%s_%-]", "")
-		if type(customMap) == "table" then
-			if customMap[key] then return resolveIconAsset(customMap[key], nil) end
-			if customMap[compact] then return resolveIconAsset(customMap[compact], nil) end
-		end
-		if IconRegistry[key] then return resolveIconAsset(IconRegistry[key], nil) end
-		if IconRegistry[compact] then return resolveIconAsset(IconRegistry[compact], nil) end
-		for k, v in pairs(IconRegistry) do
-			if #k >= 3 and string.find(compact, k, 1, true) then
-				return resolveIconAsset(v, nil)
-			end
-		end
-	end
-	return nil
-end
-
-function Library:RegisterIcon(name, assetIdOrUrl)
-	if type(name) == "string" and name ~= "" then
-		IconRegistry[string.lower(name)] = assetIdOrUrl
-	end
-end
-
-function Library:RegisterIcons(iconsTable)
-	if type(iconsTable) == "table" then
-		for k, v in pairs(iconsTable) do
-			if type(k) == "string" and k ~= "" then
-				IconRegistry[string.lower(k)] = v
-			end
-		end
-	end
-end
-
 local function getParentGui()
-	local okHui, hui = pcall(function()
+	local okGetHui, hui = pcall(function()
 		return typeof(gethui) == "function" and gethui() or nil
 	end)
-	if okHui and hui then
+	if okGetHui and hui then
 		return hui
 	end
+
 	local okCore, core = pcall(function()
 		return CoreGui
 	end)
 	if okCore and core then
 		return core
 	end
+
 	return LocalPlayer:WaitForChild("PlayerGui")
 end
 
@@ -297,11 +217,10 @@ function Library:CreateWindow(options)
 	local titleText = options.Title or "KERR HUB"
 	local tagText = options.Tag or "v1.0"
 	local toggleKey = options.ToggleKey or Enum.KeyCode.RightShift
-	local minSize = options.MinSize or Vector2.new(340, 240)
+	local minSize = options.MinSize or Vector2.new(360, 260)
 	local maxSize = options.MaxSize or Vector2.new(1280, 860)
 	local defaultAccent = typeof(options.Accent) == "Color3" and options.Accent or DefaultTheme.Accent
 	local toggleLogoUrl = options.ToggleLogoUrl or TOGGLE_LOGO_URL
-	local customIconMap = type(options.Icons) == "table" and options.Icons or {}
 	Theme.Accent = defaultAccent
 
 	local parentGui = getParentGui()
@@ -313,24 +232,20 @@ function Library:CreateWindow(options)
 	local screenGui = create("ScreenGui", {
 		Name = "KerrHub_UI",
 		ResetOnSpawn = false,
+		IgnoreGuiInset = true,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		Parent = parentGui,
 	})
 
-	local camera = workspace.CurrentCamera
-	local vp = camera and camera.ViewportSize or Vector2.new(720, 460)
-	local initW = math.clamp((options.Size and options.Size.X.Offset) or math.floor(vp.X * 0.72), minSize.X, math.max(minSize.X, vp.X - 24))
-	local initH = math.clamp((options.Size and options.Size.Y.Offset) or math.floor(vp.Y * 0.72), minSize.Y, math.max(minSize.Y, vp.Y - 24))
+	local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(800, 600)
+	local initW = math.clamp((options.Size and options.Size.X.Offset) or math.floor(viewport.X * 0.78), minSize.X, math.max(minSize.X, viewport.X - 24))
+	local initH = math.clamp((options.Size and options.Size.Y.Offset) or math.floor(viewport.Y * 0.76), minSize.Y, math.max(minSize.Y, viewport.Y - 24))
 	local baseSize = UDim2.fromOffset(initW, initH)
 
 	local accentListeners = {}
 	local function registerAccentElement(callback)
 		table.insert(accentListeners, callback)
 		callback(Theme.Accent)
-	end
-
-	local function resolveIcon(input)
-		return resolveIconAsset(input, customIconMap)
 	end
 
 	-- Notifications (Max 3 Active)
@@ -341,8 +256,8 @@ function Library:CreateWindow(options)
 		Name = "NotifyStack",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -12, 0, 12),
-		Size = UDim2.fromOffset(244, 210),
+		Position = UDim2.new(1, -14, 0, 14),
+		Size = UDim2.fromOffset(252, 220),
 		ZIndex = 60,
 		Parent = screenGui,
 	}, {
@@ -351,7 +266,7 @@ function Library:CreateWindow(options)
 			HorizontalAlignment = Enum.HorizontalAlignment.Right,
 			VerticalAlignment = Enum.VerticalAlignment.Top,
 			SortOrder = Enum.SortOrder.LayoutOrder,
-			Padding = UDim.new(0, 6),
+			Padding = UDim.new(0, 7),
 		}),
 	})
 
@@ -364,8 +279,8 @@ function Library:CreateWindow(options)
 		TextColor3 = Theme.Text,
 		BackgroundColor3 = Theme.Sidebar,
 		ClipsDescendants = true,
-		Size = UDim2.fromOffset(52, 52),
-		Position = UDim2.new(0, 12, 0, 12),
+		Size = UDim2.fromOffset(54, 54),
+		Position = UDim2.new(0, 14, 0, 14),
 		ZIndex = 40,
 		Active = true,
 		AutoButtonColor = false,
@@ -406,20 +321,19 @@ function Library:CreateWindow(options)
 	local mainFrame = create("Frame", {
 		Name = "MainFrame",
 		Size = baseSize,
-		Position = UDim2.fromOffset(
-			math.max(10, math.floor((vp.X - initW) / 2)),
-			math.max(10, math.floor((vp.Y - initH) / 2))
-		),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
 		BackgroundColor3 = Theme.Background,
 		BorderSizePixel = 0,
+		ClipsDescendants = true,
 		Parent = screenGui,
 	}, {
 		corner(10),
 		stroke(Theme.Stroke, 1),
 	})
 
-	local railWidth = 42
-	local topBarHeight = 42
+	local railWidth = 44
+	local topBarHeight = 44
 
 	local iconRail = create("Frame", {
 		Name = "IconRail",
@@ -430,14 +344,13 @@ function Library:CreateWindow(options)
 		ZIndex = 4,
 		Parent = mainFrame,
 	}, {
-		corner(10),
 		stroke(Theme.Stroke, 1),
 	})
 
 	local brandBadge = create("Frame", {
 		Name = "BrandMark",
 		BackgroundColor3 = Theme.Card,
-		Position = UDim2.fromOffset(7, 7),
+		Position = UDim2.fromOffset(8, 8),
 		Size = UDim2.fromOffset(28, 28),
 		ZIndex = 5,
 		Parent = iconRail,
@@ -462,8 +375,8 @@ function Library:CreateWindow(options)
 	local railButtonsHolder = create("Frame", {
 		Name = "RailButtons",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(5, 42),
-		Size = UDim2.new(1, -10, 1, -48),
+		Position = UDim2.fromOffset(6, 44),
+		Size = UDim2.new(1, -12, 1, -52),
 		ZIndex = 5,
 		Parent = iconRail,
 	}, {
@@ -495,15 +408,15 @@ function Library:CreateWindow(options)
 		TextXAlignment = Enum.TextXAlignment.Left,
 		BackgroundTransparency = 1,
 		ZIndex = 4,
-		Position = UDim2.fromOffset(10, 0),
-		Size = UDim2.fromOffset(86, topBarHeight),
+		Position = UDim2.fromOffset(12, 0),
+		Size = UDim2.new(0, 96, 1, 0),
 		Parent = header,
 	})
 
 	local versionPill = create("Frame", {
 		BackgroundColor3 = Theme.Card,
-		Position = UDim2.fromOffset(96, 11),
-		Size = UDim2.fromOffset(36, 20),
+		Position = UDim2.fromOffset(104, 12),
+		Size = UDim2.fromOffset(40, 20),
 		ZIndex = 4,
 		Parent = header,
 	}, {
@@ -525,8 +438,8 @@ function Library:CreateWindow(options)
 	local subTabHolder = create("Frame", {
 		Name = "SubTabHolder",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(138, 8),
-		Size = UDim2.new(1, -304, 0, 26),
+		Position = UDim2.fromOffset(152, 9),
+		Size = UDim2.new(1, -342, 0, 26),
 		ClipsDescendants = true,
 		ZIndex = 4,
 		Parent = header,
@@ -542,8 +455,8 @@ function Library:CreateWindow(options)
 	local searchBoxFrame = create("Frame", {
 		Name = "SearchBar",
 		BackgroundColor3 = Theme.Card,
-		Size = UDim2.fromOffset(122, 26),
-		Position = UDim2.new(1, -160, 0.5, -13),
+		Size = UDim2.fromOffset(140, 26),
+		Position = UDim2.new(1, -182, 0.5, -13),
 		ZIndex = 4,
 		Parent = header,
 	}, {
@@ -553,11 +466,13 @@ function Library:CreateWindow(options)
 
 	local searchIcon = create("ImageLabel", {
 		Name = "SearchIcon",
-		Image = resolveIcon("search") or "rbxassetid://3926305904",
+		Image = "rbxassetid://3926305904",
+		ImageRectOffset = Vector2.new(964, 324),
+		ImageRectSize = Vector2.new(36, 36),
 		ImageColor3 = Theme.SubText,
 		BackgroundTransparency = 1,
 		ZIndex = 5,
-		Position = UDim2.fromOffset(6, 6),
+		Position = UDim2.fromOffset(6, 5),
 		Size = UDim2.fromOffset(14, 14),
 		Parent = searchBoxFrame,
 	})
@@ -574,8 +489,8 @@ function Library:CreateWindow(options)
 		ClearTextOnFocus = false,
 		BackgroundTransparency = 1,
 		ZIndex = 5,
-		Position = UDim2.fromOffset(23, 0),
-		Size = UDim2.new(1, -26, 1, 0),
+		Position = UDim2.fromOffset(24, 0),
+		Size = UDim2.new(1, -28, 1, 0),
 		Parent = searchBoxFrame,
 	})
 
@@ -586,7 +501,7 @@ function Library:CreateWindow(options)
 		TextColor3 = Theme.SubText,
 		BackgroundColor3 = Theme.Card,
 		Size = UDim2.fromOffset(26, 26),
-		Position = UDim2.new(1, -32, 0.5, -13),
+		Position = UDim2.new(1, -34, 0.5, -13),
 		AutoButtonColor = false,
 		ZIndex = 4,
 		Parent = header,
@@ -597,25 +512,12 @@ function Library:CreateWindow(options)
 
 	local sectionBar = create("Frame", {
 		Name = "SectionBar",
-		Size = UDim2.new(1, -railWidth, 0, 30),
+		Size = UDim2.new(1, -railWidth, 0, 32),
 		Position = UDim2.fromOffset(railWidth, topBarHeight),
 		BackgroundColor3 = Theme.Background,
 		BorderSizePixel = 0,
 		ZIndex = 2,
 		Parent = mainFrame,
-	})
-
-	local sectionIcon = create("ImageLabel", {
-		Name = "SectionIcon",
-		Image = "",
-		ScaleType = Enum.ScaleType.Fit,
-		ImageColor3 = Theme.Accent,
-		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(15, 15),
-		Position = UDim2.fromOffset(12, 7.5),
-		Visible = false,
-		ZIndex = 3,
-		Parent = sectionBar,
 	})
 
 	local sectionTitleLabel = create("TextLabel", {
@@ -625,16 +527,16 @@ function Library:CreateWindow(options)
 		TextColor3 = Theme.Text,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(12, 4),
-		Size = UDim2.new(1, -24, 0, 22),
+		Position = UDim2.fromOffset(14, 4),
+		Size = UDim2.new(1, -28, 0, 22),
 		ZIndex = 3,
 		Parent = sectionBar,
 	})
 
 	local contentArea = create("Frame", {
 		Name = "ContentArea",
-		Size = UDim2.new(1, -railWidth, 1, -(topBarHeight + 30)),
-		Position = UDim2.fromOffset(railWidth, topBarHeight + 30),
+		Size = UDim2.new(1, -railWidth, 1, -(topBarHeight + 32)),
+		Position = UDim2.fromOffset(railWidth, topBarHeight + 32),
 		BackgroundColor3 = Theme.Background,
 		BorderSizePixel = 0,
 		ZIndex = 2,
@@ -650,8 +552,8 @@ function Library:CreateWindow(options)
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextYAlignment = Enum.TextYAlignment.Bottom,
 		BackgroundColor3 = Theme.Card,
-		Size = UDim2.fromOffset(34, 34),
-		Position = UDim2.new(1, -36, 1, -36),
+		Size = UDim2.fromOffset(36, 36),
+		Position = UDim2.new(1, -38, 1, -38),
 		ZIndex = 25,
 		Active = true,
 		AutoButtonColor = false,
@@ -685,7 +587,6 @@ function Library:CreateWindow(options)
 		if brandBadgeStroke then
 			brandBadgeStroke.Color = newAccent
 		end
-		sectionIcon.ImageColor3 = newAccent
 		if not mainFrame.Visible then
 			toggleButton.BackgroundColor3 = newAccent
 		end
@@ -739,22 +640,6 @@ function Library:CreateWindow(options)
 		applyToggleLogo(url)
 	end
 
-	function window:RegisterIcon(name, assetIdOrUrl)
-		if type(name) == "string" and name ~= "" then
-			customIconMap[string.lower(name)] = assetIdOrUrl
-		end
-	end
-
-	function window:RegisterIcons(iconsTable)
-		if type(iconsTable) == "table" then
-			for k, v in pairs(iconsTable) do
-				if type(k) == "string" and k ~= "" then
-					customIconMap[string.lower(k)] = v
-				end
-			end
-		end
-	end
-
 	function window:SetAccent(newColor)
 		if typeof(newColor) ~= "Color3" then
 			return
@@ -794,14 +679,13 @@ function Library:CreateWindow(options)
 		local nMsg = tostring(cfg.Message or cfg.Content or "")
 		local duration = math.max(tonumber(cfg.Duration) or 3, 0.5)
 		local nAccent = typeof(cfg.Accent) == "Color3" and cfg.Accent or Theme.Accent
-		local nIconAsset = resolveIcon(cfg.Icon or nTitle)
 
 		while #activeNotifications >= maxNotifications do
 			dismissNotification(activeNotifications[1])
 		end
 
-		local cardWidth = 240
-		local cardHeight = 62
+		local cardWidth = 244
+		local cardHeight = 64
 
 		local holder = create("Frame", {
 			BackgroundTransparency = 1,
@@ -813,27 +697,13 @@ function Library:CreateWindow(options)
 		local toast = create("Frame", {
 			Name = "NotifyCard",
 			BackgroundColor3 = Color3.fromRGB(36, 38, 46),
-			Position = UDim2.fromOffset(cardWidth + 12, 0),
+			Position = UDim2.fromOffset(cardWidth + 16, 0),
 			Size = UDim2.fromOffset(cardWidth, cardHeight),
 			Parent = holder,
 		}, {
 			corner(6),
 			stroke(Color3.fromRGB(64, 68, 82), 1),
 		})
-
-		local textLeft = 10
-		if nIconAsset then
-			create("ImageLabel", {
-				Image = nIconAsset,
-				ScaleType = Enum.ScaleType.Fit,
-				ImageColor3 = nAccent,
-				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(10, 11),
-				Size = UDim2.fromOffset(16, 16),
-				Parent = toast,
-			})
-			textLeft = 32
-		end
 
 		create("TextLabel", {
 			Text = nTitle,
@@ -843,8 +713,8 @@ function Library:CreateWindow(options)
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(textLeft, 8),
-			Size = UDim2.new(1, -(textLeft + 10), 0, 15),
+			Position = UDim2.fromOffset(12, 9),
+			Size = UDim2.new(1, -24, 0, 15),
 			Parent = toast,
 		})
 
@@ -856,16 +726,16 @@ function Library:CreateWindow(options)
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(textLeft, 24),
-			Size = UDim2.new(1, -(textLeft + 10), 0, 15),
+			Position = UDim2.fromOffset(12, 25),
+			Size = UDim2.new(1, -24, 0, 16),
 			Parent = toast,
 		})
 
 		local barTrack = create("Frame", {
 			BackgroundColor3 = Color3.fromRGB(62, 66, 80),
 			BorderSizePixel = 0,
-			Position = UDim2.fromOffset(10, 48),
-			Size = UDim2.new(1, -20, 0, 5),
+			Position = UDim2.fromOffset(12, 50),
+			Size = UDim2.new(1, -24, 0, 5),
 			Parent = toast,
 		}, {
 			corner("round"),
@@ -893,77 +763,66 @@ function Library:CreateWindow(options)
 		end)
 	end
 
-	function window:CreateTab(tabConfig, railShortText)
-		local tabName = "Tab"
-		local tabIconInput = nil
-		local shortText = railShortText
-
-		if type(tabConfig) == "table" then
-			tabName = tostring(tabConfig.Name or "Tab")
-			tabIconInput = tabConfig.Icon or tabConfig.Image or tabName
-			shortText = tabConfig.RailText or tabConfig.ShortText or shortText
-		else
-			tabName = tostring(tabConfig or "Tab")
-			tabIconInput = tabName
-		end
-
-		local resolvedTabIcon = resolveIcon(tabIconInput)
-
+	function window:CreateTab(tabName, railShortText)
 		local page = create("ScrollingFrame", {
 			Name = tabName .. "_Page",
-			Size = UDim2.fromScale(1, 1),
+			Size = UDim2.new(1, 0, 1, 0),
 			BackgroundTransparency = 1,
 			ScrollBarThickness = 3,
 			ScrollBarImageColor3 = Theme.Accent,
-			CanvasSize = UDim2.fromOffset(0, 320),
+			CanvasSize = UDim2.fromOffset(0, 0),
 			AutomaticCanvasSize = Enum.AutomaticSize.Y,
 			Visible = false,
 			BorderSizePixel = 0,
 			Parent = contentArea,
-		})
-
-		-- Explicit left/right column frames so nothing collapses or clips
-		local leftColumn = create("Frame", {
-			Name = "LeftColumn",
-			BackgroundColor3 = Theme.Sidebar,
-			Position = UDim2.fromOffset(10, 6),
-			Size = UDim2.new(0.5, -15, 0, 260),
-			Parent = page,
 		}, {
-			corner(8),
-			stroke(Theme.Stroke, 1),
-			create("UIListLayout", {
-				Padding = UDim.new(0, 8),
-				SortOrder = Enum.SortOrder.LayoutOrder,
-			}),
 			create("UIPadding", {
-				PaddingTop = UDim.new(0, 10),
-				PaddingLeft = UDim.new(0, 10),
-				PaddingRight = UDim.new(0, 10),
-				PaddingBottom = UDim.new(0, 10),
+				PaddingTop = UDim.new(0, 6),
+				PaddingLeft = UDim.new(0, 12),
+				PaddingRight = UDim.new(0, 12),
+				PaddingBottom = UDim.new(0, 44),
 			}),
 		})
 
-		local rightColumn = create("Frame", {
-			Name = "RightColumn",
-			BackgroundColor3 = Theme.Sidebar,
-			Position = UDim2.new(0.5, 5, 0, 6),
-			Size = UDim2.new(0.5, -15, 0, 260),
+		local columnsGrid = create("Frame", {
+			Name = "ColumnsGrid",
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
 			Parent = page,
 		}, {
-			corner(8),
-			stroke(Theme.Stroke, 1),
 			create("UIListLayout", {
-				Padding = UDim.new(0, 8),
+				FillDirection = Enum.FillDirection.Horizontal,
+				Padding = UDim.new(0, 12),
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
-			create("UIPadding", {
-				PaddingTop = UDim.new(0, 10),
-				PaddingLeft = UDim.new(0, 10),
-				PaddingRight = UDim.new(0, 10),
-				PaddingBottom = UDim.new(0, 10),
-			}),
 		})
+
+		local function makeColumn(colName)
+			return create("Frame", {
+				Name = colName,
+				BackgroundColor3 = Theme.Sidebar,
+				Size = UDim2.new(0.5, -6, 0, 0),
+				AutomaticCanvasSize = Enum.AutomaticSize.Y,
+				Parent = columnsGrid,
+			}, {
+				corner(8),
+				stroke(Theme.Stroke, 1),
+				create("UIListLayout", {
+					Padding = UDim.new(0, 8),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+				create("UIPadding", {
+					PaddingTop = UDim.new(0, 10),
+					PaddingLeft = UDim.new(0, 10),
+					PaddingRight = UDim.new(0, 10),
+					PaddingBottom = UDim.new(0, 12),
+				}),
+			})
+		end
+
+		local leftColumn = makeColumn("LeftColumn")
+		local rightColumn = makeColumn("RightColumn")
 
 		registerAccentElement(function(newAccent)
 			page.ScrollBarImageColor3 = newAccent
@@ -971,7 +830,7 @@ function Library:CreateWindow(options)
 
 		local railBtn = create("TextButton", {
 			Name = tabName .. "_RailBtn",
-			Text = resolvedTabIcon and "" or tostring(shortText or string.sub(tabName, 1, 2)),
+			Text = tostring(railShortText or string.sub(tabName, 1, 2)),
 			Font = Enum.Font.GothamBold,
 			TextSize = 11,
 			TextColor3 = Theme.SubText,
@@ -985,28 +844,14 @@ function Library:CreateWindow(options)
 			stroke(Theme.Stroke, 1),
 		})
 
-		if resolvedTabIcon then
-			create("ImageLabel", {
-				Image = resolvedTabIcon,
-				ScaleType = Enum.ScaleType.Fit,
-				ImageColor3 = Theme.Text,
-				BackgroundTransparency = 1,
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.5),
-				Size = UDim2.fromOffset(15, 15),
-				ZIndex = 7,
-				Parent = railBtn,
-			})
-		end
-
 		local subPillBtn = create("TextButton", {
 			Name = tabName .. "_Pill",
-			Text = resolvedTabIcon and ("  " .. tabName) or tabName,
+			Text = tabName,
 			Font = Enum.Font.GothamMedium,
 			TextSize = 11,
 			TextColor3 = Theme.SubText,
 			BackgroundColor3 = Theme.Card,
-			Size = UDim2.fromOffset(resolvedTabIcon and 90 or 78, 24),
+			Size = UDim2.fromOffset(82, 24),
 			AutoButtonColor = false,
 			ZIndex = 5,
 			Parent = subTabHolder,
@@ -1014,19 +859,6 @@ function Library:CreateWindow(options)
 			corner(6),
 			stroke(Theme.Stroke, 1),
 		})
-
-		if resolvedTabIcon then
-			create("ImageLabel", {
-				Image = resolvedTabIcon,
-				ScaleType = Enum.ScaleType.Fit,
-				ImageColor3 = Theme.Accent,
-				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(6, 5),
-				Size = UDim2.fromOffset(14, 14),
-				ZIndex = 6,
-				Parent = subPillBtn,
-			})
-		end
 
 		local function selectTab()
 			for _, t in ipairs(window.Tabs) do
@@ -1042,14 +874,6 @@ function Library:CreateWindow(options)
 			end
 			page.Visible = true
 			sectionTitleLabel.Text = tabName
-			if resolvedTabIcon then
-				sectionIcon.Image = resolvedTabIcon
-				sectionIcon.Visible = true
-				sectionTitleLabel.Position = UDim2.fromOffset(32, 4)
-			else
-				sectionIcon.Visible = false
-				sectionTitleLabel.Position = UDim2.fromOffset(12, 4)
-			end
 			TweenService:Create(railBtn, SmoothOut, {
 				BackgroundColor3 = Theme.Accent,
 				TextColor3 = Theme.Text,
@@ -1067,7 +891,6 @@ function Library:CreateWindow(options)
 
 		local tabObj = {
 			Name = tabName,
-			Icon = resolvedTabIcon,
 			Page = page,
 			LeftColumn = leftColumn,
 			RightColumn = rightColumn,
@@ -1095,71 +918,21 @@ function Library:CreateWindow(options)
 			})
 		end
 
-		local function addCardIcon(parentCard, iconInput, yOffset)
-			local asset = resolveIcon(iconInput)
-			if not asset then
-				return 10
-			end
-			local img = create("ImageLabel", {
-				Image = asset,
-				ScaleType = Enum.ScaleType.Fit,
-				ImageColor3 = Theme.Accent,
-				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(10, yOffset or 10.5),
-				Size = UDim2.fromOffset(15, 15),
-				ZIndex = 4,
-				Parent = parentCard,
-			})
-			registerAccentElement(function(newAccent)
-				img.ImageColor3 = newAccent
-			end)
-			return 30
-		end
-
 		function tabObj:AddSection(cfg)
 			cfg = type(cfg) == "table" and cfg or { Name = tostring(cfg or "SECTION") }
 			local parentCol = getParentCol(cfg)
-			local secName = string.upper(tostring(cfg.Name or "SECTION"))
-			local secIconAsset = resolveIcon(cfg.Icon or secName)
-
-			local holder = create("Frame", {
-				BackgroundTransparency = 1,
-				Size = UDim2.new(1, 0, 0, 16),
-				Parent = parentCol,
-			})
-
-			local textX = 0
-			if secIconAsset then
-				local sImg = create("ImageLabel", {
-					Image = secIconAsset,
-					ScaleType = Enum.ScaleType.Fit,
-					ImageColor3 = Theme.Accent,
-					BackgroundTransparency = 1,
-					Position = UDim2.fromOffset(0, 1.5),
-					Size = UDim2.fromOffset(13, 13),
-					ZIndex = 3,
-					Parent = holder,
-				})
-				registerAccentElement(function(newAccent)
-					sImg.ImageColor3 = newAccent
-				end)
-				textX = 18
-			end
-
-			create("TextLabel", {
-				Text = secName,
+			local headerLbl = create("TextLabel", {
+				Text = string.upper(tostring(cfg.Name or "SECTION")),
 				Font = Enum.Font.GothamBold,
 				TextSize = 10,
 				TextColor3 = Theme.SubText,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(textX, 0),
-				Size = UDim2.new(1, -textX, 1, 0),
-				Parent = holder,
+				Size = UDim2.new(1, 0, 0, 16),
+				Parent = parentCol,
 			})
-
-			registerItem(holder, secName)
-			return holder
+			registerItem(headerLbl, headerLbl.Text)
+			return headerLbl
 		end
 
 		function tabObj:AddButton(cfg)
@@ -1179,8 +952,6 @@ function Library:CreateWindow(options)
 				stroke(Theme.Stroke, 1),
 			})
 
-			local labelX = addCardIcon(btnCard, cfg.Icon or itemName, 10.5)
-
 			create("TextLabel", {
 				Text = itemName,
 				Font = Enum.Font.GothamMedium,
@@ -1188,8 +959,8 @@ function Library:CreateWindow(options)
 				TextColor3 = Theme.Text,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(labelX, 0),
-				Size = UDim2.new(1, -(labelX + 56), 1, 0),
+				Position = UDim2.fromOffset(10, 0),
+				Size = UDim2.new(1, -68, 1, 0),
 				Parent = btnCard,
 			})
 
@@ -1199,7 +970,7 @@ function Library:CreateWindow(options)
 				TextSize = 11,
 				TextColor3 = Theme.Accent,
 				BackgroundTransparency = 1,
-				Position = UDim2.new(1, -52, 0, 0),
+				Position = UDim2.new(1, -54, 0, 0),
 				Size = UDim2.fromOffset(44, 36),
 				Parent = btnCard,
 			})
@@ -1228,7 +999,7 @@ function Library:CreateWindow(options)
 			local h, s, v = Color3.toHSV(currentColor)
 			local isOpen = false
 			local collapsedHeight = 38
-			local expandedHeight = 194
+			local expandedHeight = 196
 
 			local presetSwatches = cfg.Presets or {
 				Color3.fromRGB(239, 68, 68),
@@ -1256,8 +1027,6 @@ function Library:CreateWindow(options)
 				Parent = card,
 			})
 
-			local labelX = addCardIcon(topRow, cfg.Icon or itemName, 11.5)
-
 			create("TextLabel", {
 				Text = itemName,
 				Font = Enum.Font.GothamMedium,
@@ -1265,15 +1034,15 @@ function Library:CreateWindow(options)
 				TextColor3 = Theme.Text,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(labelX, 0),
-				Size = UDim2.new(0.42, -(labelX + 4), 1, 0),
+				Position = UDim2.fromOffset(10, 0),
+				Size = UDim2.new(0.42, -10, 1, 0),
 				Parent = topRow,
 			})
 
 			local swatchRow = create("Frame", {
 				BackgroundTransparency = 1,
 				Position = UDim2.new(0.42, 0, 0.5, -7),
-				Size = UDim2.new(0.58, -46, 0, 14),
+				Size = UDim2.new(0.58, -48, 0, 14),
 				ClipsDescendants = true,
 				Parent = topRow,
 			}, {
@@ -1288,8 +1057,8 @@ function Library:CreateWindow(options)
 			local previewBtn = create("TextButton", {
 				Text = "",
 				BackgroundColor3 = currentColor,
-				Size = UDim2.fromOffset(28, 20),
-				Position = UDim2.new(1, -36, 0.5, -10),
+				Size = UDim2.fromOffset(30, 20),
+				Position = UDim2.new(1, -40, 0.5, -10),
 				AutoButtonColor = false,
 				Parent = topRow,
 			}, {
@@ -1311,7 +1080,7 @@ function Library:CreateWindow(options)
 				Name = "SVBox",
 				BackgroundColor3 = Color3.fromHSV(h, 1, 1),
 				Position = UDim2.fromOffset(8, 8),
-				Size = UDim2.new(1, -16, 0, 84),
+				Size = UDim2.new(1, -16, 0, 86),
 				Parent = pickerBody,
 			}, {
 				corner(5),
@@ -1364,8 +1133,8 @@ function Library:CreateWindow(options)
 
 			local hueBar = create("Frame", {
 				Name = "HueBar",
-				Position = UDim2.fromOffset(8, 100),
-				Size = UDim2.new(1, -92, 0, 11),
+				Position = UDim2.fromOffset(8, 102),
+				Size = UDim2.new(1, -94, 0, 11),
 				BorderSizePixel = 0,
 				Parent = pickerBody,
 			}, {
@@ -1397,8 +1166,8 @@ function Library:CreateWindow(options)
 
 			local hexFrame = create("Frame", {
 				BackgroundColor3 = Theme.Card,
-				Position = UDim2.new(1, -78, 0, 95),
-				Size = UDim2.fromOffset(70, 20),
+				Position = UDim2.new(1, -80, 0, 97),
+				Size = UDim2.fromOffset(72, 20),
 				Parent = pickerBody,
 			}, {
 				corner(5),
@@ -1551,7 +1320,6 @@ function Library:CreateWindow(options)
 			cfg = cfg or {}
 			return tabObj:AddButton({
 				Name = cfg.Name or "Reset",
-				Icon = cfg.Icon or "reset",
 				Side = cfg.Side or "Right",
 				ActionText = cfg.ActionText or "Reset",
 				Callback = function()
@@ -1562,7 +1330,6 @@ function Library:CreateWindow(options)
 					window:Notify({
 						Title = "Reset Complete",
 						Message = "Default accent restored",
-						Icon = "reset",
 						Duration = 2,
 						Accent = window.DefaultAccent,
 					})
@@ -1584,12 +1351,11 @@ local Win = Library:CreateWindow({
 	ToggleLogoUrl = TOGGLE_LOGO_URL,
 })
 
-local SettingsTab = Win:CreateTab({ Name = "Settings", Icon = "settings", RailText = "ST" })
+local SettingsTab = Win:CreateTab("Settings", "ST")
 
-SettingsTab:AddSection({ Name = "APPEARANCE", Icon = "palette", Side = "Left" })
+SettingsTab:AddSection({ Name = "APPEARANCE", Side = "Left" })
 SettingsTab:AddColorPicker({
 	Name = "Custom Accent",
-	Icon = "palette",
 	Side = "Left",
 	Default = Theme.Accent,
 	ApplyToTheme = true,
@@ -1597,16 +1363,14 @@ SettingsTab:AddColorPicker({
 		Win:Notify({
 			Title = "Accent Updated",
 			Message = "Color set to " .. hex,
-			Icon = "palette",
 			Duration = 2,
 			Accent = color,
 		})
 	end,
 })
 
-SettingsTab:AddSection({ Name = "ACTIONS", Icon = "settings", Side = "Right" })
+SettingsTab:AddSection({ Name = "ACTIONS", Side = "Right" })
 SettingsTab:AddResetButton({
 	Name = "Reset",
-	Icon = "reset",
 	Side = "Right",
 })
