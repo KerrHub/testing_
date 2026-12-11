@@ -1,4 +1,4 @@
--- Kerr Hub UI Library (Single-Row Toggle + Slider + Value Readout)
+-- Kerr Hub UI Library
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -949,6 +949,121 @@ function Library:CreateWindow(options)
 			})
 		end
 
+		function tabObj:AddPlayerCard(cfg)
+			cfg = type(cfg) == "table" and cfg or {}
+			local player = (typeof(cfg.Player) == "Instance" and cfg.Player:IsA("Player")) and cfg.Player or LocalPlayer
+			local displayName = player and player.DisplayName or "Player"
+			local userName = player and player.Name or "Unknown"
+			local userId = player and player.UserId or 0
+
+			local card = create("Frame", {
+				Name = "PlayerCard",
+				BackgroundColor3 = Theme.Card,
+				Size = UDim2.new(1, 0, 0, 56),
+				Parent = page,
+			}, {
+				corner(8),
+				stroke(Theme.Stroke, 1, 0),
+			})
+
+			local avatarHolder = create("Frame", {
+				Name = "AvatarHolder",
+				BackgroundColor3 = Theme.Sidebar,
+				Position = UDim2.fromOffset(10, 8),
+				Size = UDim2.fromOffset(40, 40),
+				ClipsDescendants = true,
+				Parent = card,
+			}, {
+				corner("round"),
+				stroke(Theme.Accent, 1.5, 0),
+			})
+
+			local avatarStroke = avatarHolder:FindFirstChildOfClass("UIStroke")
+
+			local avatarImage = create("ImageLabel", {
+				Name = "AvatarImage",
+				Image = "",
+				ScaleType = Enum.ScaleType.Crop,
+				BackgroundTransparency = 1,
+				Size = UDim2.fromScale(1, 1),
+				Parent = avatarHolder,
+			}, {
+				corner("round"),
+			})
+
+			if userId > 0 then
+				task.spawn(function()
+					local ok, thumbUrl = pcall(function()
+						return Players:GetUserThumbnailAsync(userId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
+					end)
+					if ok and type(thumbUrl) == "string" and avatarImage and avatarImage.Parent then
+						avatarImage.Image = thumbUrl
+					end
+				end)
+			end
+
+			create("TextLabel", {
+				Text = displayName,
+				Font = Enum.Font.GothamBold,
+				TextSize = 13,
+				TextColor3 = Theme.Text,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(58, 9),
+				Size = UDim2.new(1, -150, 0, 17),
+				Parent = card,
+			})
+
+			create("TextLabel", {
+				Text = "@" .. userName .. "  •  ID: " .. tostring(userId),
+				Font = Enum.Font.Gotham,
+				TextSize = 11,
+				TextColor3 = Theme.SubText,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(58, 28),
+				Size = UDim2.new(1, -150, 0, 16),
+				Parent = card,
+			})
+
+			local badge = create("Frame", {
+				BackgroundColor3 = Theme.Sidebar,
+				Position = UDim2.new(1, -82, 0.5, -11),
+				Size = UDim2.fromOffset(70, 22),
+				Parent = card,
+			}, {
+				corner("round"),
+				stroke(Theme.Accent, 1, 0),
+			})
+
+			local badgeStroke = badge:FindFirstChildOfClass("UIStroke")
+
+			local badgeText = create("TextLabel", {
+				Text = tostring(cfg.Tag or "PLAYER"),
+				Font = Enum.Font.GothamBold,
+				TextSize = 10,
+				TextColor3 = Theme.Accent,
+				BackgroundTransparency = 1,
+				Size = UDim2.fromScale(1, 1),
+				Parent = badge,
+			})
+
+			registerAccentElement(function(newAccent)
+				if avatarStroke then
+					avatarStroke.Color = newAccent
+				end
+				if badgeStroke then
+					badgeStroke.Color = newAccent
+				end
+				badgeText.TextColor3 = newAccent
+			end)
+
+			registerItem(card, "Player Card " .. displayName .. " " .. userName .. " " .. tostring(userId))
+			return card
+		end
+
 		function tabObj:AddButton(cfg)
 			cfg = cfg or {}
 			local itemName = cfg.Name or "Button"
@@ -1099,7 +1214,6 @@ function Library:CreateWindow(options)
 			}
 		end
 
-		-- Single-Row Feature + Slider + Value Readout + On/Off Toggle
 		function tabObj:AddSlider(cfg)
 			cfg = cfg or {}
 			local itemName = cfg.Name or "Slider"
@@ -2013,19 +2127,9 @@ local Win = Library:CreateWindow({
 
 local SettingsTab = Win:CreateTab("Settings")
 
-SettingsTab:AddSlider({
-	Name = "Speed Boost",
-	Min = 0,
-	Max = 100,
-	Default = 95,
-	Suffix = "%",
-	Enabled = true,
-	ShowToggle = true,
-	Callback = function(val, enabled)
-		if enabled and val then
-			print("Speed Boost:", val .. "%")
-		end
-	end,
+SettingsTab:AddPlayerCard({
+	Player = LocalPlayer,
+	Tag = "PLAYER",
 })
 
 SettingsTab:AddColorPicker({
