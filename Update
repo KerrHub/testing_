@@ -1,7 +1,7 @@
 --[[
 	WARNING: Heads up! This script has not been verified by ScriptBlox. Use at your own risk!
 ]]
--- KERR HUB V 2.1 · MM2
+-- KERR HUB V 2.0 · MM2
 -- By biyxznd
 -- Discord: https://discord.gg/QxRKp9wNeE
 
@@ -29,7 +29,7 @@ local TextChatService = game:GetService("TextChatService")
 local LocalPlayer = Players.LocalPlayer
 local Camera = Workspace.CurrentCamera
 local DISCORD_INVITE = "https://discord.gg/QxRKp9wNeE"
-local DEFAULT_BG_IMAGE = "https://raw.githubusercontent.com/KerrHub/Kerrhub.png/refs/heads/main/abc54bd2fe818a3a3d08e1474a923ca1.jpg"
+local DEFAULT_BG_IMAGE = "https://raw.githubusercontent.com/KerrHub/Kerrhub.png/refs/heads/main/oha.jpeg"
 local DEFAULT_LOGO_IMAGE = "https://raw.githubusercontent.com/KerrHub/Kerrhub.png/refs/heads/main/ee9e294b-1188-4e15-a17d-e98e53669cdb.jpeg"
 local DEFAULT_TOGGLE_LOGO_IMAGE = "https://raw.githubusercontent.com/KerrHub/Kerrhub.png/refs/heads/main/ee9e294b-1188-4e15-a17d-e98e53669cdb.jpeg"
 
@@ -40,14 +40,12 @@ local Config = {
 	Aimbot = false,
 	AutoShoot = false,
 	SilentAim = true,
-	SilentAimFullMap = true,
-	SilentAimHitChance = 100,
-	ProjectileSpeed = 240,
+	ProjectileSpeed = 185,
 	AimTargetPart = "Head",
-	FOVRadius = 220,
+	FOVRadius = 180,
 	ShowFOV = false,
 	GrabGunAuto = false,
-	GunGrabDist = 450,
+	GunGrabDist = 300,
 
 	KillAll1s = false,
 	KillAura = false,
@@ -91,6 +89,8 @@ local Config = {
 	FlingPower = 185,
 	LoopFlingTarget = false,
 
+	EmoteAutoStop = true,
+
 	FakeDead = false,
 	Spinbot = false,
 	SpinSpeed = 28,
@@ -119,7 +119,7 @@ for k, v in pairs(Config) do
 end
 
 local CONFIG_FOLDER = "KerrHub"
-local CONFIG_FILE = CONFIG_FOLDER .. "/mm2_config_v21.json"
+local CONFIG_FILE = CONFIG_FOLDER .. "/mm2_config_v2.json"
 
 local function LoadSavedConfig()
 	if isfile and isfile(CONFIG_FILE) then
@@ -136,9 +136,6 @@ local function LoadSavedConfig()
 					end
 				end
 			end
-			-- Always keep Full-Map Silent Aim & 100% Hit Chance active in V 2.1
-			Config.SilentAimFullMap = true
-			Config.SilentAimHitChance = 100
 			if Config.HighlightIESP == nil then
 				if data.HighlightI ~= nil then
 					Config.HighlightIESP = data.HighlightI and true or false
@@ -222,12 +219,12 @@ local Colors = {
 local FEATURE_ROW_TRANSPARENCY = 0.28
 local FEATURE_CONTROL_TRANSPARENCY = 0.22
 
-local espFolder = CoreGui:FindFirstChild("KerrHub_MM2_ESP") or (LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui") and LocalPlayer.PlayerGui:FindFirstChild("KerrHub_MM2_ESP"))
+local espFolder = CoreGui:FindFirstChild("KerrHub_MM2_ESP") or (LocalPlayer:FindFirstChild("PlayerGui") and LocalPlayer.PlayerGui:FindFirstChild("KerrHub_MM2_ESP"))
 if not espFolder then
 	espFolder = Instance.new("Folder")
 	espFolder.Name = "KerrHub_MM2_ESP"
 	pcall(function() espFolder.Parent = CoreGui end)
-	if not espFolder.Parent and LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui") then
+	if not espFolder.Parent and LocalPlayer:FindFirstChild("PlayerGui") then
 		espFolder.Parent = LocalPlayer.PlayerGui
 	end
 end
@@ -235,7 +232,6 @@ end
 local activeConnections = {}
 local trackedCoinESP = {}
 local savedXRayTransparencies = {}
-local savedParticleStates = {}
 local isFlinging = false
 local flingStartedAt = 0
 local isKillAllRunning = false
@@ -244,7 +240,6 @@ local selectedFlingPlayerName = nil
 local lastWallHopTick = 0
 local lastGunDropAlerted = nil
 local lastEscapeTick = 0
-local lastProxAlertTick = 0
 local scriptActive = true
 
 -- ESP STATE VARIABLES
@@ -253,7 +248,68 @@ local roles = {}
 local KnownMurderer = nil
 local ESPDrawings = {}
 
--- MOBILE + PC FLY ENGINE (DIRECT BODY POSITION + GYRO LOCK)
+-- EMOTES ENGINE STATE
+local EMOTES = {
+	{ name = "Take the L", id = "74430100028293" },
+	{ name = "Gamgam Style", id = "129764254213842" },
+	{ name = "Fly", id = "77529400769588" },
+	{ name = "Zombie Walk", id = "81931167118728" },
+	{ name = "Jamal Brasil", id = "83796130837213" },
+	{ name = "Headless Korblox", id = "84323682148776" },
+	{ name = "Insane Bug", id = "86036950557685" },
+	{ name = "Kick", id = "92249489340640" },
+	{ name = "Mini Box", id = "113994067684875" },
+}
+
+local emoteAutoStop = Config.EmoteAutoStop
+local emoteMoveConn = nil
+local emoteStateConn = nil
+local currentEmoteTrack = nil
+
+local function stopCurrentEmote()
+	if emoteMoveConn then
+		pcall(function() emoteMoveConn:Disconnect() end)
+		emoteMoveConn = nil
+	end
+	if emoteStateConn then
+		pcall(function() emoteStateConn:Disconnect() end)
+		emoteStateConn = nil
+	end
+	if currentEmoteTrack then
+		pcall(function() currentEmoteTrack:Stop(0.1) end)
+		pcall(function() currentEmoteTrack:Destroy() end)
+		currentEmoteTrack = nil
+	end
+end
+
+local function bindEmoteAutoStop(hum)
+	if emoteMoveConn then
+		pcall(function() emoteMoveConn:Disconnect() end)
+		emoteMoveConn = nil
+	end
+	if emoteStateConn then
+		pcall(function() emoteStateConn:Disconnect() end)
+		emoteStateConn = nil
+	end
+	if not hum or not emoteAutoStop then return end
+
+	emoteMoveConn = hum:GetPropertyChangedSignal("MoveDirection"):Connect(function()
+		if emoteAutoStop and currentEmoteTrack and hum.MoveDirection.Magnitude > 0.05 then
+			stopCurrentEmote()
+		end
+	end)
+
+	emoteStateConn = hum.StateChanged:Connect(function(_, newState)
+		if emoteAutoStop and currentEmoteTrack and (
+			newState == Enum.HumanoidStateType.Jumping
+			or newState == Enum.HumanoidStateType.Freefall
+		) then
+			stopCurrentEmote()
+		end
+	end)
+end
+
+-- MOBILE + PC FLY ENGINE
 local flyBodyPos = nil
 local flyBodyGyro = nil
 
@@ -276,37 +332,11 @@ local function stopFlyPhysics()
 	end
 end
 
-local function isMobileDevice()
-	if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
-		return true
-	end
-	local camNow = Workspace.CurrentCamera
-	if camNow and camNow.ViewportSize.X < 740 then
-		return true
-	end
-	return false
-end
-
-local function getRootPart(char)
-	if not char then return nil end
-	return char:FindFirstChild("HumanoidRootPart")
-		or char:FindFirstChild("Torso")
-		or char:FindFirstChild("UpperTorso")
-		or char:FindFirstChildWhichIsA("BasePart")
-end
-
-local function getHumanoid(char)
-	if not char then return nil end
-	return char:FindFirstChildOfClass("Humanoid")
-end
-
 local function updateFlyPhysics(char, root, hum, dt)
 	if not Config.FlyEnabled or isFlinging or not char or not root or not hum or hum.Health <= 0 then
 		stopFlyPhysics()
 		return
 	end
-
-	local activeCam = Workspace.CurrentCamera or Camera
 
 	if not flyBodyPos or flyBodyPos.Parent ~= root then
 		if flyBodyPos then pcall(function() flyBodyPos:Destroy() end) end
@@ -334,7 +364,7 @@ local function updateFlyPhysics(char, root, hum, dt)
 
 	local flySpd = math.clamp(tonumber(Config.FlySpeed) or 48, 16, 140)
 	local moveDir = hum.MoveDirection
-	local camCF = activeCam and activeCam.CFrame or root.CFrame
+	local camCF = Camera and Camera.CFrame or root.CFrame
 
 	local wishDir = Vector3.zero
 	if moveDir.Magnitude > 0.05 then
@@ -353,19 +383,19 @@ local function updateFlyPhysics(char, root, hum, dt)
 	end
 
 	local vertDir = 0
-	if isMobileDevice() then
+	if not UserInputService.KeyboardEnabled then
 		if moveDir.Magnitude > 0.05 then
 			vertDir = camCF.LookVector.Y * (-camCF:VectorToObjectSpace(moveDir).Z)
 		end
 		if hum.Jump then
-			vertDir = vertDir + 0.85
+			vertDir = vertDir + 0.75
 		end
 	else
 		if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
-			vertDir = vertDir + 0.8
+			vertDir = vertDir + 0.75
 		end
 		if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.C) then
-			vertDir = vertDir - 0.8
+			vertDir = vertDir - 0.75
 		end
 	end
 
@@ -444,24 +474,17 @@ local function setFreeXRayEnabled(enabled)
 	end
 end
 
-local function setParticlesDisabled(disabled)
-	if disabled then
-		for _, obj in ipairs(Workspace:GetDescendants()) do
-			if obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") then
-				if savedParticleStates[obj] == nil then
-					savedParticleStates[obj] = obj.Enabled
-					pcall(function() obj.Enabled = false end)
-				end
-			end
-		end
-	else
-		for obj, prevEnabled in pairs(savedParticleStates) do
-			if obj and obj.Parent then
-				pcall(function() obj.Enabled = prevEnabled end)
-			end
-		end
-		savedParticleStates = {}
-	end
+local function getRootPart(char)
+	if not char then return nil end
+	return char:FindFirstChild("HumanoidRootPart")
+		or char:FindFirstChild("Torso")
+		or char:FindFirstChild("UpperTorso")
+		or char:FindFirstChildWhichIsA("BasePart")
+end
+
+local function getHumanoid(char)
+	if not char then return nil end
+	return char:FindFirstChildOfClass("Humanoid")
 end
 
 local function isPlayerAlive(p)
@@ -472,9 +495,7 @@ local function isPlayerAlive(p)
 	end
 	local data = roles[p.Name]
 	if data then
-		if data.Killed == true or data.Dead == true then
-			return false
-		end
+		return not data.Killed and not data.Dead
 	end
 	return true
 end
@@ -527,7 +548,7 @@ local function setFakeDeadState(enabled)
 end
 
 -- ==========================================
--- AUTOFARM ENGINE (SMART MAP + BAG FULL + SAFE OFFSET + ESCAPE)
+-- AUTOFARM ENGINE
 -- ==========================================
 local AutoFarm = {
 	Enabled = false,
@@ -1060,19 +1081,7 @@ local function getKnifeOriginPart(knife, root)
 	return root
 end
 
--- HIT CHANCE ROLL HELPER (HIDDEN AUTOMATION IN V 2.1)
-local function rollHitChance()
-	local chance = math.clamp(tonumber(Config.SilentAimHitChance) or 100, 0, 100)
-	if chance >= 100 then
-		return true
-	end
-	if chance <= 0 then
-		return false
-	end
-	return (math.random() * 100) <= chance
-end
-
--- SILENT AIM PREDICTION & TARGET PART RESOLUTION
+-- UPGRADED SILENT AIM PREDICTION & TARGET PART RESOLUTION
 local function getAimAnchorPart(tChar, tRoot)
 	if not tChar then return tRoot end
 	local mode = tostring(Config.AimTargetPart or "Head")
@@ -1090,7 +1099,7 @@ local function getAimAnchorPart(tChar, tRoot)
 	return tRoot
 end
 
-local function computeAimPos(targetCharOrRoot, originPos, applyHitChance)
+local function computeAimPos(targetCharOrRoot, originPos)
 	if not targetCharOrRoot then return nil end
 	local tRoot = targetCharOrRoot:IsA("BasePart") and targetCharOrRoot or getRootPart(targetCharOrRoot)
 	local tChar = targetCharOrRoot:IsA("BasePart") and targetCharOrRoot.Parent or targetCharOrRoot
@@ -1098,29 +1107,20 @@ local function computeAimPos(targetCharOrRoot, originPos, applyHitChance)
 
 	local aimPart = getAimAnchorPart(tChar, tRoot) or tRoot
 	local basePos = aimPart.Position
-	local projSpeed = tonumber(Config.ProjectileSpeed) or 240
+	local projSpeed = tonumber(Config.ProjectileSpeed) or 0
 	local vel = tRoot.AssemblyLinearVelocity or aimPart.AssemblyLinearVelocity or Vector3.zero
 
-	local activeCam = Workspace.CurrentCamera or Camera
-	local startPt = originPos
-	if not startPt then
-		local myRoot = getRootPart(LocalPlayer and LocalPlayer.Character)
-		startPt = myRoot and myRoot.Position or (activeCam and activeCam.CFrame.Position)
-	end
-	local dist = startPt and (basePos - startPt).Magnitude or 24
-
-	if vel.Magnitude > 0.2 then
-		local effectiveSpeed = math.max(projSpeed, 120)
-		local travelTime = math.clamp(dist / effectiveSpeed, 0.01, 0.55)
-		local leadVel = Vector3.new(vel.X * 1.15, math.clamp(vel.Y * 0.75, -28, 28), vel.Z * 1.15)
+	if vel.Magnitude > 0.25 then
+		local startPt = originPos
+		if not startPt then
+			local myRoot = getRootPart(LocalPlayer and LocalPlayer.Character)
+			startPt = myRoot and myRoot.Position or (Camera and Camera.CFrame.Position)
+		end
+		local dist = startPt and (basePos - startPt).Magnitude or 24
+		local effectiveSpeed = (projSpeed > 15) and projSpeed or 240
+		local travelTime = math.clamp(dist / effectiveSpeed, 0.015, 0.55)
+		local leadVel = Vector3.new(vel.X * 1.08, math.clamp(vel.Y * 0.65, -22, 22), vel.Z * 1.08)
 		basePos = basePos + (leadVel * travelTime)
-	end
-
-	if applyHitChance ~= false and not rollHitChance() then
-		local missSpread = math.clamp(dist * 0.08, 2.0, 10.0)
-		local angle = math.random() * math.pi * 2
-		local yOffset = (math.random() - 0.5) * 3.0
-		basePos = basePos + Vector3.new(math.cos(angle) * missSpread, yOffset, math.sin(angle) * missSpread)
 	end
 
 	return basePos
@@ -1299,7 +1299,6 @@ local function getGunShootRemote(gun)
 end
 
 local function getGunOriginCFrame(gun, root)
-	local activeCam = Workspace.CurrentCamera or Camera
 	if gun then
 		for _, name in ipairs({"Muzzle", "Barrel", "Handle", "Part"}) do
 			local part = gun:FindFirstChild(name)
@@ -1315,7 +1314,7 @@ local function getGunOriginCFrame(gun, root)
 		end
 		return root.CFrame
 	end
-	return activeCam and activeCam.CFrame or CFrame.new()
+	return Camera and Camera.CFrame or CFrame.new()
 end
 
 local function fireGunAtPosition(gun, root, targetPos)
@@ -1348,7 +1347,6 @@ end
 
 -- AIMBOT ONLY TARGETS ALIVE MURDERER
 local function getMurdererAimTarget()
-	local activeCam = Workspace.CurrentCamera or Camera
 	local murderer = nil
 	for _, p in ipairs(Players:GetPlayers()) do
 		if p ~= LocalPlayer and isPlayerAlive(p) and getPlayerRole(p) == "Murderer" then
@@ -1361,12 +1359,12 @@ local function getMurdererAimTarget()
 	local mRoot = getRootPart(murderer.Character)
 	if not mRoot then return nil end
 
-	if Config.ShowFOV and not Config.SilentAimFullMap and activeCam then
-		local screenPos, onScreen = activeCam:WorldToViewportPoint(mRoot.Position)
+	if Config.ShowFOV and Camera then
+		local screenPos, onScreen = Camera:WorldToViewportPoint(mRoot.Position)
 		if not onScreen then
 			return nil
 		end
-		local center = Vector2.new(activeCam.ViewportSize.X * 0.5, activeCam.ViewportSize.Y * 0.5)
+		local center = Vector2.new(Camera.ViewportSize.X * 0.5, Camera.ViewportSize.Y * 0.5)
 		if (Vector2.new(screenPos.X, screenPos.Y) - center).Magnitude > Config.FOVRadius then
 			return nil
 		end
@@ -1375,10 +1373,7 @@ local function getMurdererAimTarget()
 	return murderer
 end
 
--- FULL-MAP SILENT AIM GUN TARGET FINDER (ENABLED BY DEFAULT IN V 2.1)
 local function getClosestGunTarget(preferMurderer)
-	local activeCam = Workspace.CurrentCamera or Camera
-	local myRoot = getRootPart(LocalPlayer and LocalPlayer.Character)
 	local murderer = nil
 	for _, p in ipairs(Players:GetPlayers()) do
 		if p ~= LocalPlayer and isPlayerAlive(p) and getPlayerRole(p) == "Murderer" then
@@ -1387,41 +1382,38 @@ local function getClosestGunTarget(preferMurderer)
 		end
 	end
 
-	if preferMurderer and murderer and murderer.Character and getRootPart(murderer.Character) then
-		return murderer
+	if preferMurderer and murderer and murderer.Character then
+		local mRoot = getRootPart(murderer.Character)
+		if mRoot then
+			if not Config.ShowFOV or not Camera then
+				return murderer
+			end
+			local screenPos, onScreen = Camera:WorldToViewportPoint(mRoot.Position)
+			if onScreen then
+				local center = Vector2.new(Camera.ViewportSize.X * 0.5, Camera.ViewportSize.Y * 0.5)
+				if (Vector2.new(screenPos.X, screenPos.Y) - center).Magnitude <= Config.FOVRadius then
+					return murderer
+				end
+			end
+		end
 	end
 
-	local aimScreenPoint = isMobileDevice()
-		and (activeCam and Vector2.new(activeCam.ViewportSize.X * 0.5, activeCam.ViewportSize.Y * 0.5) or UserInputService:GetMouseLocation())
-		or UserInputService:GetMouseLocation()
-
+	if not Camera then return murderer end
+	local center = Vector2.new(Camera.ViewportSize.X * 0.5, Camera.ViewportSize.Y * 0.5)
 	local bestTarget = nil
-	local bestScore = math.huge
+	local bestScreenDist = math.huge
 
 	for _, p in ipairs(Players:GetPlayers()) do
 		if p ~= LocalPlayer and isPlayerAlive(p) and p.Character then
 			local tRoot = getRootPart(p.Character)
 			if tRoot then
-				local worldDist = myRoot and (myRoot.Position - tRoot.Position).Magnitude or 0
-				if activeCam then
-					local screenPos, onScreen = activeCam:WorldToViewportPoint(tRoot.Position)
-					if onScreen and screenPos.Z > 0 then
-						local sDist = (Vector2.new(screenPos.X, screenPos.Y) - aimScreenPoint).Magnitude
-						local score = (sDist * 0.25) + (worldDist * 0.15)
-						if score < bestScore then
-							bestScore = score
-							bestTarget = p
-						end
-					else
-						local offMapScore = 5000 + worldDist
-						if offMapScore < bestScore then
-							bestScore = offMapScore
-							bestTarget = p
-						end
+				local screenPos, onScreen = Camera:WorldToViewportPoint(tRoot.Position)
+				if onScreen then
+					local sDist = (Vector2.new(screenPos.X, screenPos.Y) - center).Magnitude
+					if (not Config.ShowFOV or sDist <= Config.FOVRadius) and sDist < bestScreenDist then
+						bestScreenDist = sDist
+						bestTarget = p
 					end
-				elseif myRoot and worldDist < bestScore then
-					bestScore = worldDist
-					bestTarget = p
 				end
 			end
 		end
@@ -1467,7 +1459,7 @@ end
 
 local function interactWithGunDrop(gunPart, gunObj)
 	if not gunPart then return end
-	local char = LocalPlayer and LocalPlayer.Character
+	local char = LocalPlayer.Character
 	if not char then return end
 	local root = getRootPart(char)
 	if not root then return end
@@ -1497,7 +1489,7 @@ local ctrls = {}
 local SendNotification = function(title, text, duration)
 	pcall(function()
 		game:GetService("StarterGui"):SetCore("SendNotification", {
-			Title = title or "Kerr Hub V 2.1",
+			Title = title or "Kerr Hub V 2.0",
 			Text = text or "",
 			Duration = duration or 3
 		})
@@ -1670,8 +1662,6 @@ local function UpdateRolesESP()
 		elseif not Murder then
 			KnownMurderer = nil
 		end
-
-		UpdateTeleportPlayerBannerStats()
 	end
 end
 
@@ -1880,6 +1870,51 @@ end
 
 local Actions = {}
 
+function Actions.PlayEmote(id, name)
+	local c = LocalPlayer and LocalPlayer.Character
+	if not c then
+		SendNotification("Emotes", "Character not ready.", 2)
+		return
+	end
+	local h = c:FindFirstChildOfClass("Humanoid")
+	if not h or h.Health <= 0 then
+		SendNotification("Emotes", "Humanoid not ready.", 2)
+		return
+	end
+	local an = h:FindFirstChildOfClass("Animator")
+	if not an then
+		an = Instance.new("Animator")
+		an.Parent = h
+	end
+
+	stopCurrentEmote()
+
+	local anim = Instance.new("Animation")
+	anim.AnimationId = "rbxassetid://" .. tostring(id)
+	local ok, track = pcall(function()
+		return an:LoadAnimation(anim)
+	end)
+	pcall(function() anim:Destroy() end)
+
+	if ok and track then
+		track.Priority = Enum.AnimationPriority.Action
+		track.Looped = true
+		track:Play(0.1)
+		currentEmoteTrack = track
+		bindEmoteAutoStop(h)
+		if name then
+			SendNotification("Emotes", "Playing: " .. tostring(name), 2)
+		end
+	else
+		SendNotification("Emotes", "Failed to load animation.", 2)
+	end
+end
+
+function Actions.StopEmote()
+	stopCurrentEmote()
+	SendNotification("Emotes", "Stopped emote.", 1.6)
+end
+
 function Actions.GetGun()
 	local char = LocalPlayer and LocalPlayer.Character
 	local root = getRootPart(char)
@@ -1943,7 +1978,7 @@ function Actions.KillMurder()
 		return
 	end
 
-	local char = LocalPlayer and LocalPlayer.Character
+	local char = LocalPlayer.Character
 	local hum = getHumanoid(char)
 	local root = getRootPart(char)
 	if not char or not hum or not root or hum.Health <= 0 then
@@ -1975,7 +2010,7 @@ function Actions.KillMurder()
 		local hitCount = 0
 		local deadline = tick() + 0.85
 		while tick() < deadline do
-			local cNow = LocalPlayer and LocalPlayer.Character
+			local cNow = LocalPlayer.Character
 			local hNow = getHumanoid(cNow)
 			local rNow = getRootPart(cNow)
 			local mRoot = murderer.Character and getRootPart(murderer.Character)
@@ -1999,7 +2034,7 @@ function Actions.KillSheriff()
 		return
 	end
 
-	local char = LocalPlayer and LocalPlayer.Character
+	local char = LocalPlayer.Character
 	local hum = getHumanoid(char)
 	local root = getRootPart(char)
 	if not char or not hum or not root or hum.Health <= 0 then
@@ -2031,7 +2066,7 @@ function Actions.KillSheriff()
 		local hitCount = 0
 		local deadline = tick() + 0.85
 		while tick() < deadline do
-			local cNow = LocalPlayer and LocalPlayer.Character
+			local cNow = LocalPlayer.Character
 			local hNow = getHumanoid(cNow)
 			local rNow = getRootPart(cNow)
 			local sRoot = sheriff.Character and getRootPart(sheriff.Character)
@@ -2055,7 +2090,7 @@ function Actions.KillAll()
 		return
 	end
 
-	local char = LocalPlayer and LocalPlayer.Character
+	local char = LocalPlayer.Character
 	local hum = getHumanoid(char)
 	local root = getRootPart(char)
 	if not char or not hum or not root or hum.Health <= 0 then
@@ -2100,7 +2135,7 @@ function Actions.KillAll()
 		local passes = 0
 		while tick() < deadline and passes < 3 do
 			passes = passes + 1
-			local cNow = LocalPlayer and LocalPlayer.Character
+			local cNow = LocalPlayer.Character
 			local hNow = getHumanoid(cNow)
 			local rNow = getRootPart(cNow)
 			if not cNow or not hNow or not rNow or hNow.Health <= 0 then break end
@@ -2137,45 +2172,45 @@ function Actions.KillAll()
 	end)
 end
 
--- FULL-MAP KNIFE SILENT AIM TARGET FINDER & NAMECALL HOOK
+-- SILENT AIM TARGET FINDER & NAMECALL HOOK
 local function getClosestKnifeTarget(maxRange)
-	local activeCam = Workspace.CurrentCamera or Camera
-	local char = LocalPlayer and LocalPlayer.Character
+	local char = LocalPlayer.Character
 	local root = getRootPart(char)
 	if not root then return nil end
 
-	local effectiveMaxRange = Config.SilentAimFullMap and nil or maxRange
-
-	local aimScreenPoint = isMobileDevice()
-		and (activeCam and Vector2.new(activeCam.ViewportSize.X * 0.5, activeCam.ViewportSize.Y * 0.5) or UserInputService:GetMouseLocation())
-		or UserInputService:GetMouseLocation()
-
+	local mousePos = UserInputService:GetMouseLocation()
 	local bestTarget = nil
-	local bestScore = math.huge
+	local bestDist = math.huge
 
 	for _, p in ipairs(Players:GetPlayers()) do
 		if p ~= LocalPlayer and isPlayerAlive(p) and p.Character then
 			local tRoot = getRootPart(p.Character)
 			if tRoot then
 				local worldDist = (root.Position - tRoot.Position).Magnitude
-				if not effectiveMaxRange or worldDist <= effectiveMaxRange then
-					local screenPos, onScreen = nil, false
-					if activeCam then
-						screenPos, onScreen = activeCam:WorldToViewportPoint(tRoot.Position)
+				if not maxRange or worldDist <= maxRange then
+					local screenPos = Camera and Camera:WorldToViewportPoint(tRoot.Position)
+					if screenPos then
+						local screenDist = (Vector2.new(screenPos.X, screenPos.Y) - mousePos).Magnitude
+						if (not Config.ShowFOV or screenDist <= Config.FOVRadius) and screenDist < bestDist then
+							bestDist = screenDist
+							bestTarget = p
+						end
 					end
-					if screenPos and onScreen and screenPos.Z > 0 then
-						local screenDist = (Vector2.new(screenPos.X, screenPos.Y) - aimScreenPoint).Magnitude
-						local score = Config.SilentAimFullMap and ((screenDist * 0.25) + (worldDist * 0.2)) or screenDist
-						if (Config.SilentAimFullMap or not Config.ShowFOV or screenDist <= Config.FOVRadius) and score < bestScore then
-							bestScore = score
-							bestTarget = p
-						end
-					elseif Config.SilentAimFullMap then
-						local offMapScore = 5000 + worldDist
-						if offMapScore < bestScore then
-							bestScore = offMapScore
-							bestTarget = p
-						end
+				end
+			end
+		end
+	end
+
+	if not bestTarget then
+		local minDist = math.huge
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p ~= LocalPlayer and isPlayerAlive(p) and p.Character then
+				local tRoot = getRootPart(p.Character)
+				if tRoot then
+					local d = (root.Position - tRoot.Position).Magnitude
+					if (not maxRange or d <= maxRange) and d < minDist then
+						minDist = d
+						bestTarget = p
 					end
 				end
 			end
@@ -2197,6 +2232,7 @@ end
 
 function Actions.ResetDefaults()
 	stopAllAutoFarmLoops()
+	stopCurrentEmote()
 	if Config.FakeDead then
 		setFakeDeadState(false)
 	end
@@ -2205,19 +2241,16 @@ function Actions.ResetDefaults()
 	for k, v in pairs(DefaultConfig) do
 		Config[k] = v
 	end
-	Config.SilentAimFullMap = true
-	Config.SilentAimHitChance = 100
+	emoteAutoStop = Config.EmoteAutoStop
 	AutoFarm.Mode = Config.AutoFarmMode
 	AutoFarm.TeleportDelay = Config.AutoFarmTeleportDelay
 	AutoFarm.MoveSpeed = Config.AutoFarmMoveSpeed
 	AutoFarm.WalkSpeed = Config.AutoFarmWalkSpeed
 	AutoFarm.CoinCheckInterval = Config.AutoFarmInterval
 	setFreeXRayEnabled(false)
-	setParticlesDisabled(false)
 	stopFlyPhysics()
 	UpdateGunDropESP()
 	UpdateESPVisuals()
-	UpdateTeleportPlayerBannerStats()
 	SyncUIWithConfig()
 	AutoSaveConfig()
 	SendNotification("Reset Defaults", "Settings reset to defaults!", 2)
@@ -2228,7 +2261,7 @@ function Actions.TeleportToPlayer(targetPlayer)
 		SendNotification("Teleport", "Invalid target player.", 2)
 		return
 	end
-	local root = getRootPart(LocalPlayer and LocalPlayer.Character)
+	local root = getRootPart(LocalPlayer.Character)
 	local tRoot = targetPlayer.Character and getRootPart(targetPlayer.Character)
 	if root and tRoot then
 		root.CFrame = tRoot.CFrame * CFrame.new(0, 0, 4)
@@ -2246,7 +2279,7 @@ function Actions.TeleportToMurderer()
 			break
 		end
 	end
-	local root = getRootPart(LocalPlayer and LocalPlayer.Character)
+	local root = getRootPart(LocalPlayer.Character)
 	if murderer and murderer.Character and root then
 		local mRoot = getRootPart(murderer.Character)
 		if mRoot then
@@ -2266,7 +2299,7 @@ function Actions.TeleportToSheriff()
 			break
 		end
 	end
-	local root = getRootPart(LocalPlayer and LocalPlayer.Character)
+	local root = getRootPart(LocalPlayer.Character)
 	if sheriff and sheriff.Character and root then
 		local sRoot = getRootPart(sheriff.Character)
 		if sRoot then
@@ -2280,7 +2313,7 @@ end
 
 function Actions.TeleportToActiveMap()
 	local map = getActiveMap()
-	local root = getRootPart(LocalPlayer and LocalPlayer.Character)
+	local root = getRootPart(LocalPlayer.Character)
 	if map and root then
 		local spawns = map:FindFirstChild("Spawns")
 		if spawns and #spawns:GetChildren() > 0 then
@@ -2300,7 +2333,7 @@ end
 
 function Actions.TeleportToLobby()
 	local lobby = getLobbyModel()
-	local root = getRootPart(LocalPlayer and LocalPlayer.Character)
+	local root = getRootPart(LocalPlayer.Character)
 	if lobby and root then
 		local p = lobby:FindFirstChild("Spawns") or lobby:FindFirstChildWhichIsA("BasePart")
 		if p then
@@ -2388,7 +2421,7 @@ local function flingCharacter(targetPlayerOrChar)
 		targetPlayer = Players:GetPlayerFromCharacter(initialTargetChar)
 	end
 
-	local char = LocalPlayer and LocalPlayer.Character
+	local char = LocalPlayer.Character
 	local root = getRootPart(char)
 	local tChar = (targetPlayer and targetPlayer.Character) or initialTargetChar
 	local tRoot = getRootPart(tChar)
@@ -2402,18 +2435,17 @@ local function flingCharacter(targetPlayerOrChar)
 	flingStartedAt = tick()
 	stopFlyPhysics()
 
-	local activeCam = Workspace.CurrentCamera or Camera
 	local oldCF = root.CFrame
 	local oldWalkSpeed = hum.WalkSpeed
 	local oldJumpPower = hum.JumpPower
-	local oldCameraType = activeCam and activeCam.CameraType or Enum.CameraType.Custom
-	local oldCameraSubject = activeCam and activeCam.CameraSubject or hum
-	local oldCameraCFrame = activeCam and activeCam.CFrame or CFrame.new()
+	local oldCameraType = Camera and Camera.CameraType or Enum.CameraType.Custom
+	local oldCameraSubject = Camera and Camera.CameraSubject or hum
+	local oldCameraCFrame = Camera and Camera.CFrame or CFrame.new()
 
-	if activeCam then
+	if Camera then
 		pcall(function()
-			activeCam.CameraType = Enum.CameraType.Scriptable
-			activeCam.CFrame = oldCameraCFrame
+			Camera.CameraType = Enum.CameraType.Scriptable
+			Camera.CFrame = oldCameraCFrame
 		end)
 	end
 
@@ -2432,7 +2464,7 @@ local function flingCharacter(targetPlayerOrChar)
 	local function restoreState()
 		if restored then return end
 		restored = true
-		local curChar = LocalPlayer and LocalPlayer.Character
+		local curChar = LocalPlayer.Character
 		local curRoot = getRootPart(curChar)
 		local curHum = getHumanoid(curChar)
 		cleanupFlingMovers(curRoot)
@@ -2463,11 +2495,10 @@ local function flingCharacter(targetPlayerOrChar)
 			end)
 		end
 
-		local camRestore = Workspace.CurrentCamera or activeCam
-		if camRestore then
+		if Camera then
 			pcall(function()
-				camRestore.CameraType = oldCameraType
-				camRestore.CameraSubject = (curHum and curHum.Parent and curHum) or oldCameraSubject
+				Camera.CameraType = oldCameraType
+				Camera.CameraSubject = (curHum and curHum.Parent and curHum) or oldCameraSubject
 			end)
 		end
 
@@ -2523,7 +2554,7 @@ local function flingCharacter(targetPlayerOrChar)
 
 			while (tick() - startTime) < passDuration and scriptActive do
 				tickCount = tickCount + 1
-				char = LocalPlayer and LocalPlayer.Character
+				char = LocalPlayer.Character
 				root = getRootPart(char)
 				hum = getHumanoid(char)
 				tChar = (targetPlayer and targetPlayer.Character) or initialTargetChar
@@ -2674,7 +2705,7 @@ function Actions.FlingSelected()
 end
 
 function Actions.ResetCharacter()
-	local hum = getHumanoid(LocalPlayer and LocalPlayer.Character)
+	local hum = getHumanoid(LocalPlayer.Character)
 	if hum then hum.Health = 0 end
 end
 
@@ -2895,7 +2926,7 @@ function Actions.ServerHopLowPop()
 end
 
 function Actions.Unload()
-	if getgenv and getgenv().KerrHubUnload then
+	if getgenv().KerrHubUnload then
 		getgenv().KerrHubUnload()
 	end
 end
@@ -2934,33 +2965,33 @@ local function rewriteAimArgs(args, aimPos)
 end
 
 local silentAimHookActive = true
-if hookmetamethod and getnamecallmethod and newcclosure then
+if hookmetamethod and getnamecallmethod then
 	local oldNamecall
 	oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
 		local method = getnamecallmethod()
 
-		if scriptActive and silentAimHookActive and not checkcaller() and (method == "FireServer" or method == "InvokeServer") then
-			local remoteName = string.lower(tostring(self and self.Name or ""))
+		if silentAimHookActive and not checkcaller() and (method == "FireServer" or method == "InvokeServer") then
+			local remoteName = string.lower(tostring(self.Name))
 			if (remoteName == "knifethrown" or string.find(remoteName, "throw", 1, true)) and (Config.KnifeSilentAim or Config.AutoSilentKnife) then
 				local target = getClosestKnifeTarget()
 				if target and target.Character then
 					local myRoot = getRootPart(LocalPlayer and LocalPlayer.Character)
-					local aimPos = computeAimPos(target.Character, myRoot and myRoot.Position, true)
+					local aimPos = computeAimPos(target.Character, myRoot and myRoot.Position)
 					local okRewrite, newArgs = rewriteAimArgs({...}, aimPos)
 					if okRewrite and newArgs then
 						if setnamecallmethod then setnamecallmethod(method) end
-						return oldNamecall(self, table.unpack(newArgs))
+						return oldNamecall(self, unpack(newArgs))
 					end
 				end
 			elseif (remoteName == "shoot" or string.find(remoteName, "shoot", 1, true) or string.find(remoteName, "fire", 1, true) or string.find(remoteName, "gun", 1, true)) and Config.SilentAim then
 				local target = getClosestGunTarget(true)
 				if target and target.Character then
 					local myRoot = getRootPart(LocalPlayer and LocalPlayer.Character)
-					local aimPos = computeAimPos(target.Character, myRoot and myRoot.Position, true)
+					local aimPos = computeAimPos(target.Character, myRoot and myRoot.Position)
 					local okRewrite, newArgs = rewriteAimArgs({...}, aimPos)
 					if okRewrite and newArgs then
 						if setnamecallmethod then setnamecallmethod(method) end
-						return oldNamecall(self, table.unpack(newArgs))
+						return oldNamecall(self, unpack(newArgs))
 					end
 				end
 			end
@@ -2979,7 +3010,7 @@ local function Main()
 			return gethui and gethui()
 		end)
 		if ok and hui then return hui end
-		return CoreGui
+		return game:GetService("CoreGui")
 	end
 
 	local parent = getParent()
@@ -3015,65 +3046,6 @@ local function Main()
 			TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 			props
 		):Play()
-	end
-
-	-- TOUCH & PRESS ANIMATION HELPER (PRESS SCALE + HIGHLIGHT)
-	local function attachTouchPressAnim(targetGui, pressScale, activeStroke)
-		if not targetGui then return end
-		local uiScale = targetGui:FindFirstChildOfClass("UIScale")
-		if not uiScale then
-			uiScale = Instance.new("UIScale")
-			uiScale.Name = "TouchScale"
-			uiScale.Scale = 1
-			uiScale.Parent = targetGui
-		end
-		local downScale = pressScale or 0.96
-
-		local function pressDown()
-			TweenService:Create(
-				uiScale,
-				TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{Scale = downScale}
-			):Play()
-			if activeStroke and activeStroke.Parent then
-				TweenService:Create(
-					activeStroke,
-					TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-					{Transparency = 0.08}
-				):Play()
-			end
-		end
-
-		local function pressUp()
-			TweenService:Create(
-				uiScale,
-				TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-				{Scale = 1}
-			):Play()
-			if activeStroke and activeStroke.Parent then
-				TweenService:Create(
-					activeStroke,
-					TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-					{Transparency = 0.35}
-				):Play()
-			end
-		end
-
-		targetGui.InputBegan:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-				pressDown()
-			end
-		end)
-
-		targetGui.InputEnded:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-				pressUp()
-			end
-		end)
-
-		if targetGui:IsA("GuiButton") then
-			targetGui.MouseLeave:Connect(pressUp)
-		end
 	end
 
 	-- MODERN SOUND ENGINE (CLICK + TOGGLE + ACTION FEEDBACK)
@@ -3326,10 +3298,10 @@ local function Main()
 	end
 
 	local function notify(msg)
-		pushGlassNotification("Kerr Hub V 2.1", tostring(msg or ""), 3.2)
+		pushGlassNotification("Kerr Hub V 2.0", tostring(msg or ""), 3.2)
 	end
 
-	notify("Loading Kerr Hub V 2.1 Glass UI...")
+	notify("Loading Kerr Hub V 2.0 Glass UI...")
 
 	local gui = make("ScreenGui", {
 		Name = "KerrHubScripts",
@@ -3381,7 +3353,7 @@ local function Main()
 	local window = make("Frame", {
 		Name = "Window",
 		Size = UDim2.fromOffset(WIN_W, WIN_H),
-		Position = UDim2.new(0.5, 0, 0.5, 16),
+		Position = UDim2.new(0.5, -90, 0.5, 45),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = C.bg,
 		BackgroundTransparency = 0.14,
@@ -3407,50 +3379,11 @@ local function Main()
 
 	local scale = make("UIScale", {Scale = 1}, window)
 	local baseScale = 1
-	local userScaleMultiplier = 1
-	local lastViewportSize = Vector2.zero
-
-	local function recalculateResponsiveLayout(force)
-		local activeCam = Workspace.CurrentCamera or Camera
-		local vp = activeCam and activeCam.ViewportSize or Vector2.new(1280, 720)
-		if not force and (vp - lastViewportSize).Magnitude < 4 then
-			return
-		end
-		lastViewportSize = vp
-
-		local mobile = isMobileDevice()
-		local padX = mobile and 24 or 160
-		local padY = mobile and 90 or 54
-		local fitW = math.max(vp.X - padX, 300) / WIN_W
-		local fitH = math.max(vp.Y - padY, 260) / WIN_H
-		local rawFit = math.min(fitW, fitH)
-		baseScale = math.clamp(rawFit, mobile and 0.42 or 0.52, mobile and 0.92 or 1.0)
-		scale.Scale = math.clamp(baseScale * userScaleMultiplier, 0.38, 1.35)
-
-		if notifyStack and notifyStack.Parent then
-			local toastW = mobile and math.clamp(vp.X - 32, 220, 304) or 304
-			notifyStack.Size = UDim2.new(0, toastW + 6, 1, -28)
-			for _, tCard in ipairs(activeToasts) do
-				if tCard and tCard.Parent then
-					pcall(function()
-						tCard.Size = UDim2.fromOffset(toastW, tCard.Size.Y.Offset)
-					end)
-				end
-			end
-		end
-
-		if hudFrame and hudFrame.Parent then
-			if mobile then
-				hudFrame.Position = UDim2.new(0.5, 0, 0, 6)
-				hudFrame.Size = UDim2.fromOffset(214, 46)
-			else
-				hudFrame.Position = UDim2.new(0.5, 0, 0, 14)
-				hudFrame.Size = UDim2.fromOffset(236, 52)
-			end
-		end
-	end
-
-	recalculateResponsiveLayout(true)
+	pcall(function()
+		local size = workspace.CurrentCamera.ViewportSize
+		baseScale = math.clamp(math.min((size.X - 280) / WIN_W, (size.Y - 40) / WIN_H), 0.5, 1)
+	end)
+	scale.Scale = baseScale
 
 	local header = make("Frame", {
 		Size = UDim2.new(1, 0, 0, 68),
@@ -3565,6 +3498,7 @@ local function Main()
 	}, logo)
 	corner(logoImage, 12)
 
+	-- CLEAR, SHARP "Kerr hub" PANEL TITLE
 	local panelTitleOuterGlow = make("TextLabel", {
 		Name = "PanelTitleOuterGlow",
 		Size = UDim2.fromOffset(290, 30),
@@ -3647,7 +3581,7 @@ local function Main()
 		Size = UDim2.fromOffset(270, 14),
 		Position = UDim2.fromOffset(120, 41),
 		BackgroundTransparency = 1,
-		Text = "V 2.1 · by biyxznd · " .. DISCORD_INVITE,
+		Text = "V 2.0 · by biyxznd · " .. DISCORD_INVITE,
 		Font = Enum.Font.Gotham,
 		TextSize = 10,
 		TextColor3 = C.sub,
@@ -3670,7 +3604,6 @@ local function Main()
 		}, header)
 		corner(b, 7)
 		outline(b)
-		attachTouchPressAnim(b, 0.92)
 		return b
 	end
 
@@ -3689,13 +3622,7 @@ local function Main()
 	UIS.InputChanged:Connect(function(input)
 		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
 			local delta = input.Position - dragStart
-			local s = (scale and scale.Scale > 0) and scale.Scale or 1
-			window.Position = UDim2.new(
-				startPos.X.Scale,
-				startPos.X.Offset + (delta.X / s),
-				startPos.Y.Scale,
-				startPos.Y.Offset + (delta.Y / s)
-			)
+			window.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
 		end
 	end)
 
@@ -3732,7 +3659,7 @@ local function Main()
 			return MarketplaceService:GetProductInfo(game.PlaceId)
 		end)
 		if ok and info and info.Name and gameTitleLabel and gameTitleLabel.Parent then
-			gameTitleLabel.Text = "V 2.1 · by biyxznd · " .. info.Name
+			gameTitleLabel.Text = "V 2.0 · by biyxznd · " .. info.Name
 		end
 	end)
 
@@ -3762,7 +3689,7 @@ local function Main()
 
 	SendNotification = function(title, text, duration)
 		setStatus((title and (title .. ": ") or "") .. tostring(text or ""), C.ACCENT)
-		pushGlassNotification(title or "Kerr Hub V 2.1", tostring(text or ""), duration or 3.2)
+		pushGlassNotification(title or "Kerr Hub V 2.0", tostring(text or ""), duration or 3.2)
 	end
 
 	local pages, tabs = {}, {}
@@ -3772,6 +3699,7 @@ local function Main()
 		Visuals = "V",
 		Teleports = "T",
 		Trolling = "K",
+		Emotes = "E",
 		Misc = "M",
 		Settings = "S"
 	}
@@ -3850,12 +3778,6 @@ local function Main()
 		for n, p in pairs(pages) do
 			p.Visible = (n == name)
 		end
-
-		if name == "Teleports" then
-			UpdateRolesESP()
-			RefreshTeleportPlayerBanners()
-			UpdateTeleportPlayerBannerStats()
-		end
 	end
 
 	local function newTab(name, order)
@@ -3873,7 +3795,6 @@ local function Main()
 			BorderSizePixel = 0
 		}, tabList)
 		corner(b, 9)
-		attachTouchPressAnim(b, 0.95)
 
 		local bar = make("Frame", {
 			Size = UDim2.fromOffset(3, 18),
@@ -3953,6 +3874,7 @@ local function Main()
 
 	local binds, allToggles = {}, {}
 
+	-- MODERN AESTHETIC PILL TOGGLE ROW (NO DESCRIPTIONS + CLICK SOUND)
 	local function toggleRow(col, order, title, _unusedDesc, key, onChange, defaultState)
 		local row = make("Frame", {
 			Size = UDim2.new(1, 0, 0, 40),
@@ -3997,7 +3919,6 @@ local function Main()
 			Color = C.off,
 			Thickness = 1.4
 		}, switchBtn)
-		attachTouchPressAnim(switchBtn, 0.92, switchStroke)
 
 		local stateTag = make("TextLabel", {
 			Name = "StateLabel",
@@ -4293,8 +4214,7 @@ local function Main()
 			AutoButtonColor = false
 		}, row)
 		corner(dropBtn, 6)
-		local dropStroke = make("UIStroke", {Color = C.stroke, Thickness = 1}, dropBtn)
-		attachTouchPressAnim(dropBtn, 0.94, dropStroke)
+		outline(dropBtn)
 
 		local function setSelected(opt, silent)
 			selected = opt
@@ -4350,6 +4270,7 @@ local function Main()
 		}
 	end
 
+	-- SINGLE ACTION BUTTON (TRANSPARENT GLASS + CLICK SOUND)
 	local function buttonRow(col, order, text, color, callback)
 		local b = make("TextButton", {
 			Size = UDim2.new(1, 0, 0, 38),
@@ -4364,8 +4285,7 @@ local function Main()
 			LayoutOrder = order
 		}, col)
 		corner(b, 9)
-		local bStroke = make("UIStroke", {Color = C.stroke, Transparency = 0.45, Thickness = 1}, b)
-		attachTouchPressAnim(b, 0.96, bStroke)
+		make("UIStroke", {Color = C.stroke, Transparency = 0.45, Thickness = 1}, b)
 		b.MouseButton1Click:Connect(function()
 			playEngineSound(1.4, 0.22)
 			if callback then callback() end
@@ -4374,18 +4294,14 @@ local function Main()
 		return b
 	end
 
-	-- 1. COMBAT TAB (Full Map Silent Aim & Hit Chance hidden/automated in V 2.1)
+	-- 1. COMBAT TAB
 	local combatTab = newTab("Combat", 1)
 	local combatLeft = column(combatTab, 0, 0.5, "AIMBOT & SILENT AIM")
 	local combatRight = column(combatTab, 0.5, 0.5, "KILL & KNIFE")
 
 	ctrls.Aimbot = toggleRow(combatLeft, 1, "Aimbot", nil, nil, function(v) Config.Aimbot = v end, Config.Aimbot)
 	ctrls.AutoShoot = toggleRow(combatLeft, 2, "Auto Shoot", nil, nil, function(v) Config.AutoShoot = v end, Config.AutoShoot)
-	ctrls.SilentAim = toggleRow(combatLeft, 3, "Silent Aim", nil, nil, function(v)
-		Config.SilentAim = v
-		Config.SilentAimFullMap = true
-		Config.SilentAimHitChance = 100
-	end, Config.SilentAim)
+	ctrls.SilentAim = toggleRow(combatLeft, 3, "Silent Aim", nil, nil, function(v) Config.SilentAim = v end, Config.SilentAim)
 	ctrls.ProjectileSpeed = sliderRow(combatLeft, 4, "Projectile Speed", 40, 400, Config.ProjectileSpeed, " st/s", function(v) Config.ProjectileSpeed = v end)
 	ctrls.AimTargetPart = dropdownRow(combatLeft, 5, "Aim Target", {"Head", "Torso", "Root"}, Config.AimTargetPart, function(v) Config.AimTargetPart = v end)
 	ctrls.GrabGunAuto = toggleRow(combatLeft, 6, "Auto Grab Gun", nil, nil, function(v) Config.GrabGunAuto = v end, Config.GrabGunAuto)
@@ -4561,10 +4477,10 @@ local function Main()
 		Config.ESPDistanceMax = v
 	end)
 
-	-- 4. TELEPORTS TAB (HIGH-VISIBILITY GLOWING PLAYER CARDS: INNOCENT / MURDERER / SHERIFF / DEAD)
+	-- 4. TELEPORTS TAB
 	local teleTab = newTab("Teleports", 4)
-	local teleLeft = column(teleTab, 0, 0.42, "QUICK TELEPORTS")
-	local teleRight = column(teleTab, 0.42, 0.58, "PLAYERS (INNOCENT / MURDER / DEAD)")
+	local teleLeft = column(teleTab, 0, 0.44, "QUICK TELEPORTS")
+	local teleRight = column(teleTab, 0.44, 0.56, "PLAYERS")
 
 	buttonRow(teleLeft, 1, "TP MURDERER", C.row, Actions.TeleportToMurderer)
 	buttonRow(teleLeft, 2, "TP SHERIFF", C.row, Actions.TeleportToSheriff)
@@ -4607,14 +4523,14 @@ local function Main()
 
 	local function getRoleBadgeStyle(roleName, alive)
 		if not alive then
-			return "DEAD", Color3.fromRGB(255, 130, 145), Color3.fromRGB(48, 18, 24), Color3.fromRGB(36, 16, 20)
+			return "[DEAD]", C.sub, Color3.fromRGB(42, 34, 46)
 		end
 		if roleName == "Murderer" then
-			return "MURDERER", Color3.fromRGB(255, 95, 115), Color3.fromRGB(82, 16, 28), Color3.fromRGB(46, 12, 18)
+			return "MURDERER", C.bad, Color3.fromRGB(58, 20, 28)
 		elseif roleName == "Sheriff" then
-			return "SHERIFF", Color3.fromRGB(115, 185, 255), Color3.fromRGB(18, 44, 78), Color3.fromRGB(12, 24, 42)
+			return "SHERIFF", Color3.fromRGB(96, 165, 250), Color3.fromRGB(20, 36, 58)
 		end
-		return "INNOCENT", Color3.fromRGB(110, 250, 185), Color3.fromRGB(16, 62, 44), Color3.fromRGB(12, 34, 26)
+		return "INNOCENT", C.good, Color3.fromRGB(20, 48, 38)
 	end
 
 	UpdateTeleportPlayerBannerStats = function()
@@ -4624,10 +4540,7 @@ local function Main()
 			if p and p.Parent and entry.banner and entry.banner.Parent then
 				local alive = isPlayerAlive(p)
 				local role = getPlayerRole(p)
-				local badgeText, badgeCol, badgeBg, cardBgCol = getRoleBadgeStyle(role, alive)
-				local glowCol = (not alive) and Color3.fromRGB(185, 95, 115)
-					or ((role == "Murderer") and Color3.fromRGB(255, 70, 95)
-					or ((role == "Sheriff") and Color3.fromRGB(85, 170, 255) or Color3.fromRGB(80, 245, 170)))
+				local badgeText, badgeCol, badgeBg = getRoleBadgeStyle(role, alive)
 
 				local distStr = ""
 				if alive and myRoot and p.Character then
@@ -4635,41 +4548,15 @@ local function Main()
 					if tRoot then
 						distStr = " · " .. tostring(math.floor((myRoot.Position - tRoot.Position).Magnitude)) .. "m"
 					end
-				elseif not alive then
-					distStr = " · ELIMINATED"
 				end
 
-				entry.banner.BackgroundColor3 = cardBgCol
-				entry.banner.BackgroundTransparency = alive and 0.12 or 0.24
 				entry.roleBadge.Text = badgeText
 				entry.roleBadge.TextColor3 = badgeCol
 				entry.roleBadge.BackgroundColor3 = badgeBg
-				entry.roleBadge.BackgroundTransparency = 0.05
-				entry.roleStroke.Color = glowCol
-				entry.roleStroke.Transparency = 0.08
+				entry.roleStroke.Color = badgeCol
 				entry.subLabel.Text = "@" .. p.Name .. distStr
-				entry.bannerStroke.Color = glowCol
-				entry.bannerStroke.Transparency = alive and 0.05 or 0.22
-				entry.bannerStroke.Thickness = alive and 2 or 1.5
-				entry.avatarStroke.Color = glowCol
-				entry.avatarStroke.Transparency = 0.05
-
-				if entry.glowGrad and entry.glowGrad.Parent then
-					entry.glowGrad.Color = ColorSequence.new({
-						ColorSequenceKeypoint.new(0, glowCol),
-						ColorSequenceKeypoint.new(0.5, cardBgCol),
-						ColorSequenceKeypoint.new(1, glowCol)
-					})
-					entry.glowGrad.Transparency = NumberSequence.new({
-						NumberSequenceKeypoint.new(0, alive and 0.25 or 0.55),
-						NumberSequenceKeypoint.new(0.5, 0.85),
-						NumberSequenceKeypoint.new(1, alive and 0.35 or 0.6)
-					})
-				end
-				if entry.glowAura and entry.glowAura.Parent then
-					entry.glowAura.BackgroundColor3 = glowCol
-					entry.glowAura.BackgroundTransparency = alive and 0.82 or 0.92
-				end
+				entry.bannerStroke.Color = (role == "Murderer" and alive) and C.bad
+					or ((role == "Sheriff" and alive) and Color3.fromRGB(96, 165, 250) or C.stroke)
 			end
 		end
 	end
@@ -4690,9 +4577,6 @@ local function Main()
 		end
 
 		table.sort(otherPlayers, function(a, b)
-			local aa = isPlayerAlive(a) and 0 or 1
-			local bb = isPlayerAlive(b) and 0 or 1
-			if aa ~= bb then return aa < bb end
 			local ra, rb = getPlayerRole(a), getPlayerRole(b)
 			local pa = (ra == "Murderer" and 1) or (ra == "Sheriff" and 2) or 3
 			local pb = (rb == "Murderer" and 1) or (rb == "Sheriff" and 2) or 3
@@ -4718,68 +4602,34 @@ local function Main()
 		end
 
 		for idx, p in ipairs(otherPlayers) do
-			local aliveNow = isPlayerAlive(p)
-			local roleNow = getPlayerRole(p)
-			local _, _, _, initCardBg = getRoleBadgeStyle(roleNow, aliveNow)
-			local initGlow = (not aliveNow) and Color3.fromRGB(185, 95, 115)
-				or ((roleNow == "Murderer") and Color3.fromRGB(255, 70, 95)
-				or ((roleNow == "Sheriff") and Color3.fromRGB(85, 170, 255) or Color3.fromRGB(80, 245, 170)))
-
 			local banner = make("Frame", {
 				Name = "PlayerBanner_" .. tostring(p.UserId),
-				Size = UDim2.new(1, 0, 0, 56),
-				BackgroundColor3 = initCardBg,
-				BackgroundTransparency = 0.12,
+				Size = UDim2.new(1, 0, 0, 52),
+				BackgroundColor3 = C.row,
+				BackgroundTransparency = FEATURE_ROW_TRANSPARENCY,
 				BorderSizePixel = 0,
-				ClipsDescendants = true,
 				LayoutOrder = idx
 			}, teleRight)
 			corner(banner, 10)
 
-			local glowAura = make("Frame", {
-				Name = "BannerGlowAura",
-				Size = UDim2.fromScale(1, 1),
-				BackgroundColor3 = initGlow,
-				BackgroundTransparency = aliveNow and 0.82 or 0.92,
-				BorderSizePixel = 0,
-				ZIndex = 1
-			}, banner)
-			corner(glowAura, 10)
-
-			local glowGrad = make("UIGradient", {
-				Color = ColorSequence.new({
-					ColorSequenceKeypoint.new(0, initGlow),
-					ColorSequenceKeypoint.new(0.5, initCardBg),
-					ColorSequenceKeypoint.new(1, initGlow)
-				}),
-				Transparency = NumberSequence.new({
-					NumberSequenceKeypoint.new(0, 0.25),
-					NumberSequenceKeypoint.new(0.5, 0.85),
-					NumberSequenceKeypoint.new(1, 0.35)
-				}),
-				Rotation = 15
-			}, glowAura)
-
 			local bannerStroke = make("UIStroke", {
-				Color = initGlow,
-				Transparency = 0.05,
-				Thickness = 2
+				Color = C.stroke,
+				Transparency = 0.35,
+				Thickness = 1.2
 			}, banner)
-			attachTouchPressAnim(banner, 0.98, bannerStroke)
 
 			local avImg = make("ImageLabel", {
 				Name = "BannerAvatar",
 				Size = UDim2.fromOffset(38, 38),
-				Position = UDim2.fromOffset(8, 9),
-				BackgroundColor3 = Color3.fromRGB(16, 14, 20),
-				BackgroundTransparency = 0.1,
+				Position = UDim2.fromOffset(8, 7),
+				BackgroundColor3 = C.chip,
+				BackgroundTransparency = FEATURE_CONTROL_TRANSPARENCY,
 				Image = "",
 				ScaleType = Enum.ScaleType.Crop,
-				BorderSizePixel = 0,
-				ZIndex = 2
+				BorderSizePixel = 0
 			}, banner)
 			corner(avImg, 19)
-			local avatarStroke = make("UIStroke", {Color = initGlow, Thickness = 1.8, Transparency = 0.05}, avImg)
+			make("UIStroke", {Color = C.ACCENT, Thickness = 1.2, Transparency = 0.35}, avImg)
 			loadPlayerHeadshotAsync(p, avImg)
 
 			make("TextLabel", {
@@ -4790,12 +4640,9 @@ local function Main()
 				Text = p.DisplayName,
 				Font = Enum.Font.GothamBold,
 				TextSize = 11,
-				TextColor3 = Color3.fromRGB(250, 250, 255),
-				TextStrokeColor3 = Color3.fromRGB(8, 8, 12),
-				TextStrokeTransparency = 0.35,
+				TextColor3 = C.text,
 				TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-				ZIndex = 2
+				TextTruncate = Enum.TextTruncate.AtEnd
 			}, banner)
 
 			local subLbl = make("TextLabel", {
@@ -4804,54 +4651,48 @@ local function Main()
 				Position = UDim2.fromOffset(52, 23),
 				BackgroundTransparency = 1,
 				Text = "@" .. p.Name,
-				Font = Enum.Font.GothamMedium,
+				Font = Enum.Font.Gotham,
 				TextSize = 9,
-				TextColor3 = Color3.fromRGB(215, 212, 224),
-				TextStrokeColor3 = Color3.fromRGB(8, 8, 12),
-				TextStrokeTransparency = 0.4,
+				TextColor3 = C.sub,
 				TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-				ZIndex = 2
+				TextTruncate = Enum.TextTruncate.AtEnd
 			}, banner)
 
 			local roleBadge = make("TextLabel", {
 				Name = "BannerRoleBadge",
-				Size = UDim2.fromOffset(82, 16),
-				Position = UDim2.fromOffset(52, 37),
-				BackgroundColor3 = Color3.fromRGB(16, 62, 44),
-				BackgroundTransparency = 0.05,
+				Size = UDim2.fromOffset(76, 15),
+				Position = UDim2.fromOffset(52, 36),
+				BackgroundColor3 = C.chip,
+				BackgroundTransparency = FEATURE_CONTROL_TRANSPARENCY,
 				Text = "INNOCENT",
 				Font = Enum.Font.GothamBlack,
 				TextSize = 8,
-				TextColor3 = Color3.fromRGB(110, 250, 185),
-				BorderSizePixel = 0,
-				ZIndex = 2
+				TextColor3 = C.good,
+				BorderSizePixel = 0
 			}, banner)
 			corner(roleBadge, 5)
 
 			local roleStroke = make("UIStroke", {
-				Color = initGlow,
-				Thickness = 1.3,
-				Transparency = 0.08
+				Color = C.good,
+				Thickness = 1,
+				Transparency = 0.35
 			}, roleBadge)
 
 			local tpBtn = make("TextButton", {
 				Name = "BannerTPBtn",
 				Size = UDim2.fromOffset(38, 28),
 				Position = UDim2.new(1, -46, 0.5, -14),
-				BackgroundColor3 = Color3.fromRGB(16, 13, 20),
-				BackgroundTransparency = 0.12,
+				BackgroundColor3 = C.chip,
+				BackgroundTransparency = FEATURE_CONTROL_TRANSPARENCY,
 				Text = "TP",
 				Font = Enum.Font.GothamBlack,
 				TextSize = 10,
 				TextColor3 = C.ACCENT,
 				BorderSizePixel = 0,
-				AutoButtonColor = false,
-				ZIndex = 3
+				AutoButtonColor = false
 			}, banner)
 			corner(tpBtn, 7)
-			local tpStroke = make("UIStroke", {Color = C.ACCENT, Thickness = 1.3, Transparency = 0.15}, tpBtn)
-			attachTouchPressAnim(tpBtn, 0.9, tpStroke)
+			outline(tpBtn)
 
 			tpBtn.MouseButton1Click:Connect(function()
 				playEngineSound(1.4, 0.22)
@@ -4862,9 +4703,6 @@ local function Main()
 				player = p,
 				banner = banner,
 				bannerStroke = bannerStroke,
-				avatarStroke = avatarStroke,
-				glowAura = glowAura,
-				glowGrad = glowGrad,
 				roleBadge = roleBadge,
 				roleStroke = roleStroke,
 				subLabel = subLbl
@@ -4926,8 +4764,38 @@ local function Main()
 	ctrls.FlingPower = sliderRow(trollRight, 1, "Fling Power", 35, 300, Config.FlingPower, "", function(v) Config.FlingPower = v end)
 	buttonRow(trollRight, 2, "ANNOUNCE ROLES IN CHAT", C.row, Actions.AnnounceRolesInChat)
 
-	-- 6. MISC TAB
-	local miscTab = newTab("Misc", 6)
+	-- 6. EMOTES TAB
+	local emotesTab = newTab("Emotes", 6)
+	local emotesLeft = column(emotesTab, 0, 0.44, "EMOTE CONTROLS")
+	local emotesRight = column(emotesTab, 0.44, 0.56, "ANIMATIONS")
+
+	ctrls.EmoteAutoStop = toggleRow(emotesLeft, 1, "Stop on Walk / Jump", nil, nil, function(v)
+		Config.EmoteAutoStop = v
+		emoteAutoStop = v
+		if v and currentEmoteTrack then
+			bindEmoteAutoStop(getHumanoid(LocalPlayer and LocalPlayer.Character))
+		elseif not v then
+			if emoteMoveConn then
+				pcall(function() emoteMoveConn:Disconnect() end)
+				emoteMoveConn = nil
+			end
+			if emoteStateConn then
+				pcall(function() emoteStateConn:Disconnect() end)
+				emoteStateConn = nil
+			end
+		end
+	end, Config.EmoteAutoStop)
+
+	buttonRow(emotesLeft, 2, "STOP EMOTE", C.bad, Actions.StopEmote)
+
+	for idx, emote in ipairs(EMOTES) do
+		buttonRow(emotesRight, idx, "PLAY · " .. string.upper(emote.name), C.row, function()
+			Actions.PlayEmote(emote.id, emote.name)
+		end)
+	end
+
+	-- 7. MISC TAB (MOVEMENT + PROTECTION + SERVER)
+	local miscTab = newTab("Misc", 7)
 	local miscLeft = column(miscTab, 0, 0.5, "MOVEMENT & WORLD")
 	local miscRight = column(miscTab, 0.5, 0.5, "PROTECTION & SERVER")
 
@@ -4965,10 +4833,7 @@ local function Main()
 		Config.NoFog = v
 		if not v then Lighting.FogEnd = 1000 end
 	end, Config.NoFog)
-	ctrls.DisableParticles = toggleRow(miscLeft, 16, "No Particles", nil, nil, function(v)
-		Config.DisableParticles = v
-		setParticlesDisabled(v)
-	end, Config.DisableParticles)
+	ctrls.DisableParticles = toggleRow(miscLeft, 16, "No Particles", nil, nil, function(v) Config.DisableParticles = v end, Config.DisableParticles)
 
 	ctrls.AntiFling = toggleRow(miscRight, 1, "Anti-Fling", nil, nil, function(v) Config.AntiFling = v end, Config.AntiFling)
 	ctrls.AntiVoid = toggleRow(miscRight, 2, "Anti-Void", nil, nil, function(v) Config.AntiVoid = v end, Config.AntiVoid)
@@ -4979,8 +4844,8 @@ local function Main()
 	buttonRow(miscRight, 7, "LOW POP HOP", C.row, Actions.ServerHopLowPop)
 	buttonRow(miscRight, 8, "UNLOAD SCRIPT", C.bad, Actions.Unload)
 
-	-- 7. SETTINGS TAB
-	local settingsTab = newTab("Settings", 7)
+	-- 8. SETTINGS TAB (ALERTS + APPEARANCE + COLOURS)
+	local settingsTab = newTab("Settings", 8)
 	local settingsLeft = column(settingsTab, 0, 0.5, "ALERTS, HUB & COLOURS")
 	local settingsRight = column(settingsTab, 0.5, 0.5, "GENERAL & APPEARANCE")
 
@@ -5066,7 +4931,6 @@ local function Main()
 		if toggleStroke and toggleStroke.Parent then
 			toggleStroke.Color = C.ACCENT
 		end
-		UpdateTeleportPlayerBannerStats()
 		setStatus("UPDATED " .. key:upper() .. " COLOUR")
 	end
 
@@ -5130,7 +4994,7 @@ local function Main()
 		end
 		for _, obj in ipairs(settingsLeft:GetDescendants()) do
 			if obj:IsA("TextBox") then
-				local key = obj.Parent and obj.Parent:FindFirstChildWhichIsA("TextLabel")
+				local key = obj.Parent:FindFirstChildWhichIsA("TextLabel")
 				if key and C[key.Text] then obj.Text = toHex(C[key.Text]) end
 			end
 		end
@@ -5355,15 +5219,15 @@ local function Main()
 	end)
 
 	sliderRow(settingsRight, 3, "UI Scale", 50, 125, 100, "%", function(v)
-		userScaleMultiplier = v / 100
-		scale.Scale = math.clamp(baseScale * userScaleMultiplier, 0.38, 1.35)
+		baseScale = v / 100
+		scale.Scale = baseScale
 	end)
 
 	buttonRow(settingsRight, 4, "RESET APPEARANCE", C.row, function()
 		window.BackgroundTransparency = 0.14
 		transparency = 0.14
-		userScaleMultiplier = 1
-		recalculateResponsiveLayout(true)
+		baseScale = 1
+		scale.Scale = baseScale
 		applyBackgroundImage(DEFAULT_BG_IMAGE)
 		applyLogoImage(DEFAULT_LOGO_IMAGE)
 		applyToggleLogoImage(DEFAULT_TOGGLE_LOGO_IMAGE)
@@ -5374,6 +5238,7 @@ local function Main()
 	buttonRow(settingsRight, 5, "COPY DISCORD", C.row, Actions.CopyDiscordInvite)
 	buttonRow(settingsRight, 6, "UNLOAD SCRIPT", C.ACCENT, Actions.Unload)
 
+	-- SYNC UI WITH CONFIG
 	SyncUIWithConfig = function()
 		isSyncingUI = true
 		for key, c in pairs(ctrls) do
@@ -5387,6 +5252,7 @@ local function Main()
 				end
 			end
 		end
+		emoteAutoStop = Config.EmoteAutoStop
 		if hudFrame then
 			hudFrame.Visible = Config.RoundHUD
 		end
@@ -5395,6 +5261,7 @@ local function Main()
 
 	SyncUIWithConfig()
 
+	-- MENU CONTROLS
 	local isOpen = true
 	local minimized = false
 	local animToken = 0
@@ -5413,16 +5280,15 @@ local function Main()
 		end
 
 		if isOpen then
-			recalculateResponsiveLayout(false)
 			window.Visible = true
-			scale.Scale = scale.Scale * 0.92
+			scale.Scale = baseScale * 0.92
 			TweenService:Create(
 				scale,
 				TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-				{Scale = math.clamp(baseScale * userScaleMultiplier, 0.38, 1.35)}
+				{Scale = baseScale}
 			):Play()
 		else
-			tween(scale, 0.15, {Scale = scale.Scale * 0.92})
+			tween(scale, 0.15, {Scale = baseScale * 0.92})
 			task.delay(0.15, function()
 				if animToken == token and not isOpen then
 					window.Visible = false
@@ -5482,15 +5348,13 @@ local function Main()
 			toggleMoved = false
 			toggleDragStart = input.Position
 			toggleStartPos = toggleBtn.Position
-			tween(toggleBtn, 0.08, {BackgroundTransparency = 0.08})
 		end
 	end)
 
 	UIS.InputChanged:Connect(function(input)
 		if toggleDragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
 			local delta = input.Position - toggleDragStart
-			local dragThreshold = isMobileDevice() and 12 or 8
-			if delta.Magnitude > dragThreshold then
+			if delta.Magnitude > 8 then
 				toggleMoved = true
 			end
 			toggleBtn.Position = UDim2.new(
@@ -5505,7 +5369,6 @@ local function Main()
 	UIS.InputEnded:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 			toggleDragging = false
-			tween(toggleBtn, 0.14, {BackgroundTransparency = 0.22})
 		end
 	end)
 
@@ -5534,6 +5397,7 @@ local function Main()
 		if processed then return end
 		if input.KeyCode == Enum.KeyCode.End then
 			stopAllAutoFarmLoops()
+			stopCurrentEmote()
 			if Config.FakeDead then
 				Config.FakeDead = false
 				setFakeDeadState(false)
@@ -5552,8 +5416,6 @@ local function Main()
 			stopFlyPhysics()
 			Config.FreeXRay = false
 			setFreeXRayEnabled(false)
-			Config.DisableParticles = false
-			setParticlesDisabled(false)
 			SyncUIWithConfig()
 			SendNotification("Kerr Hub", "EMERGENCY STOP: Features halted.", 2)
 			return
@@ -5562,7 +5424,7 @@ local function Main()
 				return
 			end
 			if Config.InfiniteJump then
-				local hum = getHumanoid(LocalPlayer and LocalPlayer.Character)
+				local hum = getHumanoid(LocalPlayer.Character)
 				if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
 			end
 		end
@@ -5574,12 +5436,13 @@ local function Main()
 	applyLogoImage(DEFAULT_LOGO_IMAGE)
 	applyToggleLogoImage(DEFAULT_TOGGLE_LOGO_IMAGE)
 	showPage("Combat")
-	setStatus("READY V 2.1 | FULL MAP SILENT AIM")
-	notify("Kerr Hub V 2.1 Loaded!")
-	print("KERR HUB V 2.1 LOADED | BY BIYXZND")
+	setStatus("READY V 2.0 | RIGHT SHIFT / KH TOGGLE")
+	notify("Kerr Hub V 2.0 Loaded!")
+	print("KERR HUB V 2.0 LOADED | BY BIYXZND")
 	print("DISCORD: " .. DISCORD_INVITE)
 	print("RIGHT SHIFT = MENU")
 
+	-- INITIALIZE ESP DRAWINGS & LISTENERS
 	for _, player in ipairs(Players:GetPlayers()) do
 		if player ~= LocalPlayer then
 			CreateDrawings(player)
@@ -5596,12 +5459,6 @@ local function Main()
 		if child.Name == "GunDrop" and Config.GunDropESP then
 			task.wait(0.25)
 			SetGunDropHighlight(child, true)
-		end
-		if Config.DisableParticles and (child:IsA("ParticleEmitter") or child:IsA("Trail") or child:IsA("Beam")) then
-			if savedParticleStates[child] == nil then
-				savedParticleStates[child] = child.Enabled
-				pcall(function() child.Enabled = false end)
-			end
 		end
 	end))
 
@@ -5676,12 +5533,11 @@ local function Main()
 	end
 
 	local function updateFOVCircle()
-		local activeCam = Workspace.CurrentCamera or Camera
-		if not fovCircle or not activeCam then return end
-		if Config.ShowFOV and not Config.SilentAimFullMap then
+		if not fovCircle or not Camera then return end
+		if Config.ShowFOV then
 			fovCircle.Visible = true
 			fovCircle.Radius = Config.FOVRadius
-			fovCircle.Position = Vector2.new(activeCam.ViewportSize.X / 2, activeCam.ViewportSize.Y / 2)
+			fovCircle.Position = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
 		else
 			fovCircle.Visible = false
 		end
@@ -5732,7 +5588,6 @@ local function Main()
 			RemoveAllESP()
 			return
 		end
-		recalculateResponsiveLayout(false)
 		roleAccumulator = roleAccumulator + (dt or 0)
 		if roleAccumulator >= 0.5 then
 			roleAccumulator = 0
@@ -5743,13 +5598,13 @@ local function Main()
 
 	table.insert(activeConnections, LocalPlayer.CharacterAdded:Connect(function()
 		stopFlyPhysics()
+		stopCurrentEmote()
 		isFlinging = false
 		flingStartedAt = 0
 		if Config.FakeDead then
 			Config.FakeDead = false
 			if ctrls.FakeDead then ctrls.FakeDead.Set(false, true) end
 		end
-		task.defer(UpdateTeleportPlayerBannerStats)
 	end))
 
 	table.insert(activeConnections, RunService.Stepped:Connect(function()
@@ -5767,11 +5622,9 @@ local function Main()
 	end))
 
 	table.insert(activeConnections, RunService.Heartbeat:Connect(function(dt)
-		if not scriptActive then return end
-		local char = LocalPlayer and LocalPlayer.Character
+		local char = LocalPlayer.Character
 		local root = getRootPart(char)
 		local hum = getHumanoid(char)
-		local activeCam = Workspace.CurrentCamera or Camera
 		local now = tick()
 
 		if isFlinging and (now - flingStartedAt) > 3.0 then
@@ -5807,8 +5660,10 @@ local function Main()
 		updateFOVCircle()
 		UpdateTeleportPlayerBannerStats()
 
+		-- MOBILE + PC FLY UPDATE
 		updateFlyPhysics(char, root, hum, dt)
 
+		-- SPINBOT ROTATION
 		if Config.Spinbot and not isFlinging and not Config.FakeDead and not Config.FlyEnabled and char and root and hum and hum.Health > 0 then
 			local spinRate = math.clamp(tonumber(Config.SpinSpeed) or 28, 5, 80)
 			local stepDt = math.clamp(dt or 0.016, 0.001, 0.05)
@@ -5817,6 +5672,7 @@ local function Main()
 			end)
 		end
 
+		-- FAKE DEAD POSE MAINTENANCE
 		if Config.FakeDead and not Config.FlyEnabled and char and root and hum and hum.Health > 0 and not isFlinging then
 			pcall(function()
 				hum.PlatformStand = true
@@ -5825,6 +5681,7 @@ local function Main()
 			end)
 		end
 
+		-- LOOP FLING TARGET
 		if Config.LoopFlingTarget and not isFlinging and (now - lastLoopFlingTick) > 1.25 and selectedFlingPlayerName and selectedFlingPlayerName ~= "None" then
 			local targetPlayer = Players:FindFirstChild(selectedFlingPlayerName)
 			if targetPlayer and targetPlayer ~= LocalPlayer and targetPlayer.Character and isPlayerAlive(targetPlayer) then
@@ -5833,14 +5690,15 @@ local function Main()
 			end
 		end
 
-		if Config.Aimbot and activeCam and hum and hum.Health > 0 and not isFlinging then
+		-- AIMBOT SMOOTH CAMERA LOCK (MURDERER ONLY)
+		if Config.Aimbot and Camera and hum and hum.Health > 0 and not isFlinging then
 			local aimTarget = getMurdererAimTarget()
 			if aimTarget and aimTarget.Character then
-				local aimPos = computeAimPos(aimTarget.Character, root and root.Position, false)
+				local aimPos = computeAimPos(aimTarget.Character, root and root.Position)
 				if aimPos then
-					local camPos = activeCam.CFrame.Position
+					local camPos = Camera.CFrame.Position
 					local desiredCF = CFrame.lookAt(camPos, aimPos)
-					activeCam.CFrame = activeCam.CFrame:Lerp(desiredCF, math.clamp((dt or 0.016) * 18, 0.15, 0.85))
+					Camera.CFrame = Camera.CFrame:Lerp(desiredCF, math.clamp((dt or 0.016) * 18, 0.15, 0.85))
 				end
 			end
 		end
@@ -5908,17 +5766,7 @@ local function Main()
 
 		local murderer = getRolePlayers()
 
-		if Config.ProximityKnife and root and murderer and murderer.Character and not isFlinging and (now - lastProxAlertTick) > 2.2 then
-			local mRoot = getRootPart(murderer.Character)
-			if mRoot then
-				local pDist = (root.Position - mRoot.Position).Magnitude
-				if pDist <= (tonumber(Config.KnifeProxDist) or 20) then
-					lastProxAlertTick = now
-					SendNotification("Proximity Alert", murderer.Name .. " is " .. tostring(math.floor(pDist)) .. "m away!", 2.2)
-				end
-			end
-		end
-
+		-- AUTO-ESCAPE MURDERER WHILE FARMING
 		if Config.AutoEscapeMurderer and isAnyAutoFarmActive() and root and murderer and murderer.Character and not isFlinging and (now - lastEscapeTick) > 1.2 then
 			local mRoot = getRootPart(murderer.Character)
 			if mRoot then
@@ -5993,12 +5841,12 @@ local function Main()
 			end
 		end
 
-		if Config.AutoShoot and char and root and (now - lastShootTick) > 0.2 then
+		if Config.AutoShoot and char and root and (now - lastShootTick) > 0.22 then
 			local gun = getGunTool(char)
 			if gun then
 				local target = getClosestGunTarget(true)
 				if target and target.Character and isPlayerAlive(target) then
-					local aimPos = computeAimPos(target.Character, root.Position, true)
+					local aimPos = computeAimPos(target.Character, root.Position)
 					if aimPos then
 						if fireGunAtPosition(gun, root, aimPos) then
 							lastShootTick = now
@@ -6011,7 +5859,7 @@ local function Main()
 			end
 		end
 
-		if Config.AutoSilentKnife and char and root and (now - lastKnifeTick) > 0.22 then
+		if Config.AutoSilentKnife and char and root and (now - lastKnifeTick) > 0.25 then
 			local knife = getKnifeTool(char)
 			if knife then
 				local remote = getKnifeThrowRemote(knife)
@@ -6019,11 +5867,8 @@ local function Main()
 				if remote and target and target.Character and isPlayerAlive(target) then
 					local originPart = getKnifeOriginPart(knife, root)
 					local originCF = (originPart and originPart:IsA("BasePart") and originPart.CFrame) or root.CFrame
-					local aimPos = computeAimPos(target.Character, root.Position, true)
+					local aimPos = computeAimPos(target.Character, root.Position)
 					if aimPos and fireKnifeThrowRemote(remote, originCF, aimPos) then
-						lastKnifeTick = now
-					elseif knife.Parent == char then
-						pcall(function() knife:Activate() end)
 						lastKnifeTick = now
 					end
 				end
@@ -6042,7 +5887,7 @@ local function Main()
 								local remote = getKnifeThrowRemote(knife)
 								local originPart = getKnifeOriginPart(knife, root)
 								local originCF = (originPart and originPart:IsA("BasePart") and originPart.CFrame) or root.CFrame
-								local aimPos = computeAimPos(p.Character, root.Position, true)
+								local aimPos = computeAimPos(p.Character, root.Position)
 								if remote and aimPos and fireKnifeThrowRemote(remote, originCF, aimPos) then
 									hitAny = true
 								end
@@ -6082,12 +5927,6 @@ local function Main()
 				UpdateTeleportPlayerBannerStats()
 			end)
 		end))
-		table.insert(activeConnections, p.CharacterRemoving:Connect(function()
-			task.defer(function()
-				UpdateESPVisuals()
-				UpdateTeleportPlayerBannerStats()
-			end)
-		end))
 	end
 
 	for _, p in ipairs(Players:GetPlayers()) do
@@ -6116,6 +5955,7 @@ local function Main()
 		scriptActive = false
 		silentAimHookActive = false
 		stopAllAutoFarmLoops()
+		stopCurrentEmote()
 		if Config.FakeDead then
 			Config.FakeDead = false
 			setFakeDeadState(false)
@@ -6129,8 +5969,6 @@ local function Main()
 		stopFlyPhysics()
 		Config.FreeXRay = false
 		setFreeXRayEnabled(false)
-		Config.DisableParticles = false
-		setParticlesDisabled(false)
 		pcall(function() titleGlowTween:Cancel() end)
 		pcall(function() titlePulseTween:Cancel() end)
 		pcall(function() titleMidPulseTween:Cancel() end)
