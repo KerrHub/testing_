@@ -22,20 +22,10 @@ local DefaultTheme = {
 	Disabled = Color3.fromRGB(95, 100, 118),
 }
 
-local Theme = {
-	Background = DefaultTheme.Background,
-	Sidebar = DefaultTheme.Sidebar,
-	Card = DefaultTheme.Card,
-	CardHover = DefaultTheme.CardHover,
-	CardActive = DefaultTheme.CardActive,
-	Stroke = DefaultTheme.Stroke,
-	Accent = DefaultTheme.Accent,
-	BrandBlue = DefaultTheme.BrandBlue,
-	Text = DefaultTheme.Text,
-	SubText = DefaultTheme.SubText,
-	ToggleOff = DefaultTheme.ToggleOff,
-	Disabled = DefaultTheme.Disabled,
-}
+local Theme = {}
+for k, v in pairs(DefaultTheme) do
+	Theme[k] = v
+end
 
 local SmoothOut = TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 local PopSpring = TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
@@ -45,20 +35,18 @@ local Library = {}
 Library.__index = Library
 
 local function getParentGui()
-	local okGetHui, hui = pcall(function()
+	local okHui, hui = pcall(function()
 		return typeof(gethui) == "function" and gethui() or nil
 	end)
-	if okGetHui and hui then
+	if okHui and hui then
 		return hui
 	end
-
 	local okCore, core = pcall(function()
 		return CoreGui
 	end)
 	if okCore and core then
 		return core
 	end
-
 	return LocalPlayer:WaitForChild("PlayerGui")
 end
 
@@ -104,13 +92,11 @@ local function hexToColor(hexStr)
 	if #clean ~= 6 or string.match(clean, "[^0-9A-Fa-f]") then
 		return nil
 	end
-	local r = tonumber(string.sub(clean, 1, 2), 16)
-	local g = tonumber(string.sub(clean, 3, 4), 16)
-	local b = tonumber(string.sub(clean, 5, 6), 16)
-	if not (r and g and b) then
-		return nil
-	end
-	return Color3.fromRGB(r, g, b)
+	return Color3.fromRGB(
+		tonumber(string.sub(clean, 1, 2), 16),
+		tonumber(string.sub(clean, 3, 4), 16),
+		tonumber(string.sub(clean, 5, 6), 16)
+	)
 end
 
 local function loadCustomImageAsset(url, cacheFileName)
@@ -142,16 +128,8 @@ end
 
 local function addTouchAnimation(guiObject, pressScale, hoverBgColor, activeBgColor, baseBgGetter)
 	local targetScale = pressScale or 0.975
-	local uiScale = guiObject:FindFirstChildOfClass("UIScale")
-	if not uiScale then
-		uiScale = create("UIScale", { Scale = 1, Parent = guiObject })
-	end
-
+	local uiScale = guiObject:FindFirstChildOfClass("UIScale") or create("UIScale", { Scale = 1, Parent = guiObject })
 	local isDown = false
-
-	local function getIdleColor()
-		return baseBgGetter and baseBgGetter() or Theme.Card
-	end
 
 	guiObject.MouseEnter:Connect(function()
 		if not isDown and hoverBgColor and (guiObject:IsA("GuiButton") or guiObject:IsA("Frame")) then
@@ -163,7 +141,7 @@ local function addTouchAnimation(guiObject, pressScale, hoverBgColor, activeBgCo
 		if not isDown then
 			TweenService:Create(uiScale, SmoothOut, { Scale = 1 }):Play()
 			if hoverBgColor and (guiObject:IsA("GuiButton") or guiObject:IsA("Frame")) then
-				TweenService:Create(guiObject, FastOut, { BackgroundColor3 = getIdleColor() }):Play()
+				TweenService:Create(guiObject, FastOut, { BackgroundColor3 = baseBgGetter and baseBgGetter() or Theme.Card }):Play()
 			end
 		end
 	end)
@@ -179,32 +157,26 @@ local function addTouchAnimation(guiObject, pressScale, hoverBgColor, activeBgCo
 	end)
 
 	guiObject.InputEnded:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			if isDown then
-				isDown = false
-				TweenService:Create(uiScale, PopSpring, { Scale = 1 }):Play()
-				if hoverBgColor and (guiObject:IsA("GuiButton") or guiObject:IsA("Frame")) then
-					TweenService:Create(guiObject, SmoothOut, { BackgroundColor3 = hoverBgColor }):Play()
-				end
+		if (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) and isDown then
+			isDown = false
+			TweenService:Create(uiScale, PopSpring, { Scale = 1 }):Play()
+			if hoverBgColor and (guiObject:IsA("GuiButton") or guiObject:IsA("Frame")) then
+				TweenService:Create(guiObject, SmoothOut, { BackgroundColor3 = hoverBgColor }):Play()
 			end
 		end
 	end)
 end
 
 local function makeDraggable(dragHandle, targetFrame, onTap)
-	local dragging = false
-	local moved = false
+	local dragging, moved = false, false
 	local activeInput = nil
 	local dragStart = Vector3.zero
 	local startPos = targetFrame.Position
 
 	dragHandle.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			dragging = true
-			moved = false
-			activeInput = input
-			dragStart = input.Position
-			startPos = targetFrame.Position
+			dragging, moved, activeInput = true, false, input
+			dragStart, startPos = input.Position, targetFrame.Position
 		end
 	end)
 
@@ -214,20 +186,14 @@ local function makeDraggable(dragHandle, targetFrame, onTap)
 			if delta.Magnitude > 5 then
 				moved = true
 			end
-			targetFrame.Position = UDim2.new(
-				startPos.X.Scale,
-				startPos.X.Offset + delta.X,
-				startPos.Y.Scale,
-				startPos.Y.Offset + delta.Y
-			)
+			targetFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
 		end
 	end)
 
 	UserInputService.InputEnded:Connect(function(input)
 		if dragging and input == activeInput then
 			local wasMoved = moved
-			dragging = false
-			activeInput = nil
+			dragging, activeInput = false, nil
 			if not wasMoved and onTap then
 				task.spawn(onTap)
 			end
@@ -243,10 +209,8 @@ local function makeBottomRightResizable(gripHandle, targetFrame, minSize, maxSiz
 
 	gripHandle.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			resizing = true
-			activeInput = input
-			resizeStart = input.Position
-			startSize = targetFrame.Size
+			resizing, activeInput = true, input
+			resizeStart, startSize = input.Position, targetFrame.Size
 			if onStateChange then
 				onStateChange(true)
 			end
@@ -256,16 +220,16 @@ local function makeBottomRightResizable(gripHandle, targetFrame, minSize, maxSiz
 	UserInputService.InputChanged:Connect(function(input)
 		if resizing and input == activeInput and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
 			local delta = input.Position - resizeStart
-			local newW = math.clamp(startSize.X.Offset + delta.X, minSize.X, maxSize.X)
-			local newH = math.clamp(startSize.Y.Offset + delta.Y, minSize.Y, maxSize.Y)
-			targetFrame.Size = UDim2.fromOffset(newW, newH)
+			targetFrame.Size = UDim2.fromOffset(
+				math.clamp(startSize.X.Offset + delta.X, minSize.X, maxSize.X),
+				math.clamp(startSize.Y.Offset + delta.Y, minSize.Y, maxSize.Y)
+			)
 		end
 	end)
 
 	UserInputService.InputEnded:Connect(function(input)
 		if resizing and input == activeInput then
-			resizing = false
-			activeInput = nil
+			resizing, activeInput = false, nil
 			if onStateChange then
 				onStateChange(false)
 			end
@@ -304,7 +268,6 @@ function Library:CreateWindow(options)
 		callback(Theme.Accent)
 	end
 
-	-- Notifications (Max 3 Active)
 	local maxNotifications = 3
 	local activeNotifications = {}
 
@@ -326,7 +289,6 @@ function Library:CreateWindow(options)
 		}),
 	})
 
-	-- Toggle Button
 	local toggleButton = create("TextButton", {
 		Name = "RoundToggleButton",
 		Text = "KH",
@@ -373,7 +335,6 @@ function Library:CreateWindow(options)
 	local toggleStroke = toggleButton:FindFirstChildOfClass("UIStroke")
 	local toggleScale = create("UIScale", { Scale = 1, Parent = toggleButton })
 
-	-- Main Window
 	local mainFrame = create("Frame", {
 		Name = "MainFrame",
 		Size = baseSize,
@@ -409,15 +370,12 @@ function Library:CreateWindow(options)
 	})
 
 	local hasSubtitle = subtitleText ~= ""
-	local titlePosY = hasSubtitle and 8 or 0
-	local titleHeight = hasSubtitle and 18 or 48
-
 	local titleHolder = create("Frame", {
 		Name = "TitleHolder",
 		BackgroundTransparency = 1,
 		ZIndex = 4,
-		Position = UDim2.fromOffset(16, titlePosY),
-		Size = UDim2.new(0.45, 0, 0, titleHeight),
+		Position = UDim2.fromOffset(16, hasSubtitle and 8 or 0),
+		Size = UDim2.new(0.45, 0, 0, hasSubtitle and 18 or 48),
 		Parent = header,
 	}, {
 		create("UIListLayout", {
@@ -430,22 +388,22 @@ function Library:CreateWindow(options)
 	})
 
 	local firstWord, restWords = string.match(titleText, "^(%S+)%s*(.*)$")
-	if firstWord and restWords and restWords ~= "" then
-		create("TextLabel", {
-			Name = "BrandBlueLabel",
-			Text = firstWord,
-			Font = Enum.Font.GothamBold,
-			TextSize = 15,
-			TextColor3 = Theme.BrandBlue,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			BackgroundTransparency = 1,
-			AutomaticSize = Enum.AutomaticSize.X,
-			Size = UDim2.new(0, 0, 1, 0),
-			LayoutOrder = 1,
-			ZIndex = 4,
-			Parent = titleHolder,
-		})
+	create("TextLabel", {
+		Name = "BrandBlueLabel",
+		Text = firstWord or titleText,
+		Font = Enum.Font.GothamBold,
+		TextSize = 15,
+		TextColor3 = Theme.BrandBlue,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		BackgroundTransparency = 1,
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.new(0, 0, 1, 0),
+		LayoutOrder = 1,
+		ZIndex = 4,
+		Parent = titleHolder,
+	})
 
+	if restWords and restWords ~= "" then
 		create("TextLabel", {
 			Name = "BrandWhiteLabel",
 			Text = restWords,
@@ -457,21 +415,6 @@ function Library:CreateWindow(options)
 			AutomaticSize = Enum.AutomaticSize.X,
 			Size = UDim2.new(0, 0, 1, 0),
 			LayoutOrder = 2,
-			ZIndex = 4,
-			Parent = titleHolder,
-		})
-	else
-		create("TextLabel", {
-			Name = "BrandBlueLabel",
-			Text = titleText,
-			Font = Enum.Font.GothamBold,
-			TextSize = 15,
-			TextColor3 = Theme.BrandBlue,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			BackgroundTransparency = 1,
-			AutomaticSize = Enum.AutomaticSize.X,
-			Size = UDim2.new(0, 0, 1, 0),
-			LayoutOrder = 1,
 			ZIndex = 4,
 			Parent = titleHolder,
 		})
@@ -720,10 +663,11 @@ function Library:CreateWindow(options)
 	end
 
 	function window:SetSize(width, height)
-		local w = math.clamp(tonumber(width) or baseSize.X.Offset, minSize.X, maxSize.X)
-		local h = math.clamp(tonumber(height) or baseSize.Y.Offset, minSize.Y, maxSize.Y)
 		TweenService:Create(mainFrame, SmoothOut, {
-			Size = UDim2.fromOffset(w, h),
+			Size = UDim2.fromOffset(
+				math.clamp(tonumber(width) or baseSize.X.Offset, minSize.X, maxSize.X),
+				math.clamp(tonumber(height) or baseSize.Y.Offset, minSize.Y, maxSize.Y)
+			),
 		}):Play()
 	end
 
@@ -783,9 +727,7 @@ function Library:CreateWindow(options)
 			dismissNotification(activeNotifications[1])
 		end
 
-		local cardWidth = 244
-		local cardHeight = 64
-
+		local cardWidth, cardHeight = 244, 64
 		local holder = create("Frame", {
 			BackgroundTransparency = 1,
 			Size = UDim2.fromOffset(cardWidth, cardHeight),
@@ -1124,7 +1066,6 @@ function Library:CreateWindow(options)
 						TweenService:Create(knobScale, PopSpring, { Scale = 1 }):Play()
 					end
 				end)
-
 				if fireCallback and cfg.Callback then
 					task.spawn(cfg.Callback, state)
 				end
@@ -1155,7 +1096,6 @@ function Library:CreateWindow(options)
 			}
 		end
 
-		-- Single-Row Feature + Slider + Value Readout + On/Off Toggle
 		function tabObj:AddSlider(cfg)
 			cfg = cfg or {}
 			local itemName = cfg.Name or "Slider"
@@ -1320,20 +1260,15 @@ function Library:CreateWindow(options)
 			local function setEnabledState(newEnabled, fireCallbacks)
 				enabled = not not newEnabled
 				if not enabled then
-					sliding = false
-					activeSlideInput = nil
+					sliding, activeSlideInput = false, nil
 					TweenService:Create(thumbScale, SmoothOut, { Scale = 1 }):Play()
 					if cardStroke then
 						TweenService:Create(cardStroke, SmoothOut, { Color = Theme.Stroke }):Play()
 					end
 				end
 
-				TweenService:Create(enableSwitch, SmoothOut, {
-					BackgroundColor3 = enabled and Theme.Accent or Theme.ToggleOff,
-				}):Play()
-				TweenService:Create(enableKnob, PopSpring, {
-					Position = enabled and UDim2.fromOffset(20, 2) or UDim2.fromOffset(2, 2),
-				}):Play()
+				TweenService:Create(enableSwitch, SmoothOut, { BackgroundColor3 = enabled and Theme.Accent or Theme.ToggleOff }):Play()
+				TweenService:Create(enableKnob, PopSpring, { Position = enabled and UDim2.fromOffset(20, 2) or UDim2.fromOffset(2, 2) }):Play()
 				TweenService:Create(enableKnobScale, FastOut, { Scale = 1.15 }):Play()
 				task.delay(0.11, function()
 					if enableKnobScale and enableKnobScale.Parent then
@@ -1386,8 +1321,7 @@ function Library:CreateWindow(options)
 					return
 				end
 				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-					sliding = true
-					activeSlideInput = input
+					sliding, activeSlideInput = true, input
 					TweenService:Create(thumbScale, PopSpring, { Scale = 1.2 }):Play()
 					if cardStroke then
 						TweenService:Create(cardStroke, FastOut, { Color = Theme.Accent }):Play()
@@ -1404,8 +1338,7 @@ function Library:CreateWindow(options)
 
 			UserInputService.InputEnded:Connect(function(input)
 				if sliding and input == activeSlideInput then
-					sliding = false
-					activeSlideInput = nil
+					sliding, activeSlideInput = false, nil
 					TweenService:Create(thumbScale, PopSpring, { Scale = 1 }):Play()
 					if cardStroke then
 						TweenService:Create(cardStroke, SmoothOut, { Color = Theme.Stroke }):Play()
@@ -1451,8 +1384,7 @@ function Library:CreateWindow(options)
 			end
 
 			local isOpen = false
-			local rowHeight = 28
-			local headerHeight = 36
+			local rowHeight, headerHeight = 28, 36
 
 			local card = create("Frame", {
 				BackgroundColor3 = Theme.Card,
@@ -1530,9 +1462,8 @@ function Library:CreateWindow(options)
 
 			local function setOpen(openState)
 				isOpen = not not openState
-				local expandedHeight = headerHeight + (isOpen and (#optionsList * (rowHeight + 4) + 10) or 0)
 				TweenService:Create(card, PopSpring, {
-					Size = UDim2.new(1, 0, 0, expandedHeight),
+					Size = UDim2.new(1, 0, 0, headerHeight + (isOpen and (#optionsList * (rowHeight + 4) + 10) or 0)),
 				}):Play()
 				refreshOptionsVisual()
 			end
@@ -1660,8 +1591,7 @@ function Library:CreateWindow(options)
 			end)
 
 			local function setKey(newKey, fireChanged)
-				currentKey = newKey
-				listening = false
+				currentKey, listening = newKey, false
 				updateBindLabel()
 				if fireChanged and cfg.OnChange then
 					task.spawn(cfg.OnChange, currentKey)
@@ -1684,7 +1614,6 @@ function Library:CreateWindow(options)
 					end
 					return
 				end
-
 				if not gameProcessed and currentKey and input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == currentKey and cfg.Callback then
 					task.spawn(cfg.Callback)
 				end
@@ -1709,8 +1638,7 @@ function Library:CreateWindow(options)
 
 			local h, s, v = Color3.toHSV(currentColor)
 			local isOpen = false
-			local collapsedHeight = 38
-			local expandedHeight = 204
+			local collapsedHeight, expandedHeight = 38, 204
 
 			local presetSwatches = cfg.Presets or {
 				Color3.fromRGB(239, 68, 68),
@@ -1910,7 +1838,6 @@ function Library:CreateWindow(options)
 				if applyToTheme then
 					window:SetAccent(currentColor)
 				end
-
 				if fireCallback and cfg.Callback then
 					task.spawn(cfg.Callback, currentColor, colorToHex(currentColor))
 				end
@@ -1936,8 +1863,8 @@ function Library:CreateWindow(options)
 				end
 			end
 
-			local draggingSV = false
-			local activeSVInput = nil
+			local draggingSV, draggingHue = false, false
+			local activeSVInput, activeHueInput = nil, nil
 
 			local function updateSV(pos)
 				s = math.clamp((pos.X - svBox.AbsolutePosition.X) / math.max(svBox.AbsoluteSize.X, 1), 0, 1)
@@ -1945,26 +1872,21 @@ function Library:CreateWindow(options)
 				syncColorVisuals(true)
 			end
 
-			svBox.InputBegan:Connect(function(input)
-				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-					draggingSV = true
-					activeSVInput = input
-					updateSV(input.Position)
-				end
-			end)
-
-			local draggingHue = false
-			local activeHueInput = nil
-
 			local function updateHue(posX)
 				h = math.clamp((posX - hueBar.AbsolutePosition.X) / math.max(hueBar.AbsoluteSize.X, 1), 0, 1)
 				syncColorVisuals(true)
 			end
 
+			svBox.InputBegan:Connect(function(input)
+				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+					draggingSV, activeSVInput = true, input
+					updateSV(input.Position)
+				end
+			end)
+
 			hueBar.InputBegan:Connect(function(input)
 				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-					draggingHue = true
-					activeHueInput = input
+					draggingHue, activeHueInput = true, input
 					updateHue(input.Position.X)
 				end
 			end)
@@ -1981,12 +1903,10 @@ function Library:CreateWindow(options)
 
 			UserInputService.InputEnded:Connect(function(input)
 				if input == activeSVInput then
-					draggingSV = false
-					activeSVInput = nil
+					draggingSV, activeSVInput = false, nil
 				end
 				if input == activeHueInput then
-					draggingHue = false
-					activeHueInput = nil
+					draggingHue, activeHueInput = false, nil
 				end
 			end)
 
@@ -2057,7 +1977,6 @@ function Library:CreateWindow(options)
 	return window
 end
 
--- Setup
 local Win = Library:CreateWindow({
 	Title = "Kerr Hub",
 	Subtitle = "",
