@@ -1,4 +1,4 @@
--- Kerr Hub UI Library
+-- Kerr Hub UI Library (Player Card + Custom Toggle Logo + Big Open Menu + No Main Tab Features + No Transparency + Max 3 Notifications)
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -136,6 +136,20 @@ local function loadCustomImageAsset(url, cacheFileName)
 		end
 	end
 	return nil
+end
+
+local function getPlayerHeadshot(userId)
+	local fallback = "rbxasset://textures/ui/GuiImagePlaceholder.png"
+	if not userId then
+		return fallback
+	end
+	local ok, content = pcall(function()
+		return Players:GetUserThumbnailAsync(userId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+	end)
+	if ok and type(content) == "string" and content ~= "" then
+		return content
+	end
+	return fallback
 end
 
 local function addTouchAnimation(guiObject, pressScale, hoverBgColor, activeBgColor, baseBgGetter)
@@ -950,26 +964,27 @@ function Library:CreateWindow(options)
 		end
 
 		function tabObj:AddPlayerCard(cfg)
-			cfg = type(cfg) == "table" and cfg or {}
-			local player = (typeof(cfg.Player) == "Instance" and cfg.Player:IsA("Player")) and cfg.Player or LocalPlayer
-			local displayName = player and player.DisplayName or "Player"
-			local userName = player and player.Name or "Unknown"
-			local userId = player and player.UserId or 0
+			cfg = cfg or {}
+			local targetPlayer = cfg.Player or LocalPlayer
+			local displayName = tostring(cfg.DisplayName or (targetPlayer and targetPlayer.DisplayName) or "Player")
+			local userName = tostring(cfg.UserName or (targetPlayer and targetPlayer.Name) or "Player")
+			local userId = tonumber(cfg.UserId) or (targetPlayer and targetPlayer.UserId) or 0
+			local itemName = cfg.Name or ("Player Card " .. displayName .. " @" .. userName)
 
 			local card = create("Frame", {
 				Name = "PlayerCard",
 				BackgroundColor3 = Theme.Card,
-				Size = UDim2.new(1, 0, 0, 56),
+				Size = UDim2.new(1, 0, 0, 58),
 				Parent = page,
 			}, {
 				corner(8),
 				stroke(Theme.Stroke, 1, 0),
 			})
 
-			local avatarHolder = create("Frame", {
-				Name = "AvatarHolder",
+			local avatarFrame = create("Frame", {
+				Name = "AvatarFrame",
 				BackgroundColor3 = Theme.Sidebar,
-				Position = UDim2.fromOffset(10, 8),
+				Position = UDim2.fromOffset(10, 9),
 				Size = UDim2.fromOffset(40, 40),
 				ClipsDescendants = true,
 				Parent = card,
@@ -978,31 +993,20 @@ function Library:CreateWindow(options)
 				stroke(Theme.Accent, 1.5, 0),
 			})
 
-			local avatarStroke = avatarHolder:FindFirstChildOfClass("UIStroke")
+			local avatarStroke = avatarFrame:FindFirstChildOfClass("UIStroke")
 
 			local avatarImage = create("ImageLabel", {
 				Name = "AvatarImage",
-				Image = "",
+				Image = getPlayerHeadshot(userId),
 				ScaleType = Enum.ScaleType.Crop,
 				BackgroundTransparency = 1,
 				Size = UDim2.fromScale(1, 1),
-				Parent = avatarHolder,
+				Parent = avatarFrame,
 			}, {
 				corner("round"),
 			})
 
-			if userId > 0 then
-				task.spawn(function()
-					local ok, thumbUrl = pcall(function()
-						return Players:GetUserThumbnailAsync(userId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
-					end)
-					if ok and type(thumbUrl) == "string" and avatarImage and avatarImage.Parent then
-						avatarImage.Image = thumbUrl
-					end
-				end)
-			end
-
-			create("TextLabel", {
+			local displayLabel = create("TextLabel", {
 				Text = displayName,
 				Font = Enum.Font.GothamBold,
 				TextSize = 13,
@@ -1011,12 +1015,12 @@ function Library:CreateWindow(options)
 				TextTruncate = Enum.TextTruncate.AtEnd,
 				BackgroundTransparency = 1,
 				Position = UDim2.fromOffset(58, 9),
-				Size = UDim2.new(1, -150, 0, 17),
+				Size = UDim2.new(1, -148, 0, 18),
 				Parent = card,
 			})
 
-			create("TextLabel", {
-				Text = "@" .. userName .. "  •  ID: " .. tostring(userId),
+			local metaLabel = create("TextLabel", {
+				Text = string.format("@%s  •  ID: %d", userName, userId),
 				Font = Enum.Font.Gotham,
 				TextSize = 11,
 				TextColor3 = Theme.SubText,
@@ -1024,44 +1028,56 @@ function Library:CreateWindow(options)
 				TextTruncate = Enum.TextTruncate.AtEnd,
 				BackgroundTransparency = 1,
 				Position = UDim2.fromOffset(58, 28),
-				Size = UDim2.new(1, -150, 0, 16),
+				Size = UDim2.new(1, -148, 0, 16),
 				Parent = card,
 			})
 
-			local badge = create("Frame", {
+			local statusBadge = create("Frame", {
+				Name = "StatusBadge",
 				BackgroundColor3 = Theme.Sidebar,
-				Position = UDim2.new(1, -82, 0.5, -11),
-				Size = UDim2.fromOffset(70, 22),
+				Position = UDim2.new(1, -84, 0.5, -11),
+				Size = UDim2.fromOffset(74, 22),
 				Parent = card,
 			}, {
 				corner("round"),
 				stroke(Theme.Accent, 1, 0),
 			})
 
-			local badgeStroke = badge:FindFirstChildOfClass("UIStroke")
+			local badgeStroke = statusBadge:FindFirstChildOfClass("UIStroke")
 
-			local badgeText = create("TextLabel", {
-				Text = tostring(cfg.Tag or "PLAYER"),
+			local statusText = create("TextLabel", {
+				Text = tostring(cfg.Status or "Active"),
 				Font = Enum.Font.GothamBold,
-				TextSize = 10,
+				TextSize = 11,
 				TextColor3 = Theme.Accent,
 				BackgroundTransparency = 1,
 				Size = UDim2.fromScale(1, 1),
-				Parent = badge,
+				Parent = statusBadge,
 			})
 
 			registerAccentElement(function(newAccent)
+				statusText.TextColor3 = newAccent
 				if avatarStroke then
 					avatarStroke.Color = newAccent
 				end
 				if badgeStroke then
 					badgeStroke.Color = newAccent
 				end
-				badgeText.TextColor3 = newAccent
 			end)
 
-			registerItem(card, "Player Card " .. displayName .. " " .. userName .. " " .. tostring(userId))
-			return card
+			addTouchAnimation(card, 0.99, Theme.CardHover, nil, function()
+				return Theme.Card
+			end)
+
+			registerItem(card, itemName)
+			return {
+				SetStatus = function(_, txt)
+					statusText.Text = tostring(txt or "")
+				end,
+				Refresh = function()
+					avatarImage.Image = getPlayerHeadshot(userId)
+				end,
+			}
 		end
 
 		function tabObj:AddButton(cfg)
@@ -2129,7 +2145,7 @@ local SettingsTab = Win:CreateTab("Settings")
 
 SettingsTab:AddPlayerCard({
 	Player = LocalPlayer,
-	Tag = "PLAYER",
+	Status = "Ready",
 })
 
 SettingsTab:AddColorPicker({
