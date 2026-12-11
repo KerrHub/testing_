@@ -1,94 +1,23 @@
---[[
-    ELITE CHEATS | MURDER DUELS
-    Kerr Hub UI Library (Custom Toggle Logo + Big Open Menu + No Main Tab Features + No Transparency + Unique Slider + Color Picker + Reset + Max 3 2D Notifications)
-    Smooth Aimbot + Sticky Lock + Prediction
-    Silent Aim (soft) + Triggerbot
-    Full ESP: Box / Corner / Tracer / Name / Dist / Health / Skeleton / Chams
-    Bullet Tracers • Hit Markers • Kill Flash
-    Knife Aura • Hitbox Expand • No Recoil / No Spread
-    Speed / Inf Jump / Noclip / Soft Fly
-    Fullbright / No Fog / FPS Boost
-    Auto Re-attach • Config Save • UI Color Customize
-    Works any UNC executor (Xeno / Wave / Solara / Delta / JJSploit / etc.)
-]]
-
--- ======================== KERR HUB UI LIBRARY ========================
+-- Kerr Hub UI Library (VENYX-style Dual-Column Layout + Quick Bar + Side Panel + Custom Toggle Logo + Solid UI)
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
-local Workspace = game:GetService("Workspace")
-local Lighting = game:GetService("Lighting")
-local HttpService = game:GetService("HttpService")
 local CoreGui = game:GetService("CoreGui")
 
 local LocalPlayer = Players.LocalPlayer
-local Camera = Workspace.CurrentCamera
-local Mouse = LocalPlayer:GetMouse()
-
-local CUSTOM_TOGGLE_LOGO_URL = "https://raw.githubusercontent.com/KerrHub/Kerrhub.png/refs/heads/main/2f08b843f04c28f61a85d3f16544539e.jpg"
-
-local function getParentGui()
-	local okGetHui, hui = pcall(function()
-		return typeof(gethui) == "function" and gethui() or nil
-	end)
-	if okGetHui and hui then
-		return hui
-	end
-
-	local okCore, core = pcall(function()
-		return CoreGui
-	end)
-	if okCore and core then
-		return core
-	end
-
-	return LocalPlayer:WaitForChild("PlayerGui")
-end
-
-local function loadCustomImageAsset(url, cacheFileName)
-	if type(url) ~= "string" or url == "" then
-		return nil
-	end
-
-	local hasHttp = pcall(function()
-		return typeof(game.HttpGet) == "function"
-	end)
-	local hasWrite = typeof(writefile) == "function"
-	local hasCustomAsset = typeof(getcustomasset) == "function"
-
-	if hasHttp and hasWrite and hasCustomAsset then
-		local ok, assetId = pcall(function()
-			local body = game:HttpGet(url)
-			if type(body) == "string" and #body > 0 then
-				if not isfolder("KerrHub_Assets") and typeof(makefolder) == "function" then
-					pcall(makefolder, "KerrHub_Assets")
-				end
-				local filePath = "KerrHub_Assets/" .. tostring(cacheFileName or "toggle_logo.jpg")
-				writefile(filePath, body)
-				return getcustomasset(filePath)
-			end
-			return nil
-		end)
-		if ok and type(assetId) == "string" and assetId ~= "" then
-			return assetId
-		end
-	end
-
-	return nil
-end
+local TOGGLE_LOGO_URL = "https://raw.githubusercontent.com/KerrHub/Kerrhub.png/refs/heads/main/SAVE_20261212_022758.jpg"
 
 local DefaultTheme = {
-	Background = Color3.fromRGB(16, 17, 22),
-	Sidebar = Color3.fromRGB(21, 23, 30),
-	Card = Color3.fromRGB(27, 29, 38),
-	CardHover = Color3.fromRGB(33, 36, 47),
-	CardActive = Color3.fromRGB(38, 42, 56),
-	Stroke = Color3.fromRGB(42, 46, 60),
+	Background = Color3.fromRGB(15, 16, 20),
+	Sidebar = Color3.fromRGB(20, 22, 27),
+	Card = Color3.fromRGB(25, 27, 34),
+	CardHover = Color3.fromRGB(31, 34, 43),
+	CardActive = Color3.fromRGB(37, 40, 51),
+	Stroke = Color3.fromRGB(43, 47, 58),
 	Accent = Color3.fromRGB(99, 102, 241),
 	Text = Color3.fromRGB(240, 242, 248),
-	SubText = Color3.fromRGB(150, 156, 175),
-	ToggleOff = Color3.fromRGB(52, 56, 72),
+	SubText = Color3.fromRGB(145, 152, 170),
+	ToggleOff = Color3.fromRGB(54, 58, 72),
 	Disabled = Color3.fromRGB(95, 100, 118),
 }
 
@@ -112,6 +41,24 @@ local FastOut = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.
 
 local Library = {}
 Library.__index = Library
+
+local function getParentGui()
+	local okGetHui, hui = pcall(function()
+		return typeof(gethui) == "function" and gethui() or nil
+	end)
+	if okGetHui and hui then
+		return hui
+	end
+
+	local okCore, core = pcall(function()
+		return CoreGui
+	end)
+	if okCore and core then
+		return core
+	end
+
+	return LocalPlayer:WaitForChild("PlayerGui")
+end
 
 local function create(className, props, children)
 	local inst = Instance.new(className)
@@ -164,6 +111,33 @@ local function hexToColor(hexStr)
 	return Color3.fromRGB(r, g, b)
 end
 
+local function loadCustomImageAsset(url, cacheFileName)
+	if type(url) ~= "string" or url == "" then
+		return nil
+	end
+	local hasHttp = pcall(function()
+		return typeof(game.HttpGet) == "function"
+	end)
+	if hasHttp and typeof(writefile) == "function" and typeof(getcustomasset) == "function" then
+		local ok, assetId = pcall(function()
+			local body = game:HttpGet(url)
+			if type(body) == "string" and #body > 0 then
+				if typeof(makefolder) == "function" and (typeof(isfolder) ~= "function" or not isfolder("KerrHub_Assets")) then
+					pcall(makefolder, "KerrHub_Assets")
+				end
+				local filePath = "KerrHub_Assets/" .. tostring(cacheFileName or "toggle_logo.jpg")
+				writefile(filePath, body)
+				return getcustomasset(filePath)
+			end
+			return nil
+		end)
+		if ok and type(assetId) == "string" and assetId ~= "" then
+			return assetId
+		end
+	end
+	return nil
+end
+
 local function addTouchAnimation(guiObject, pressScale, hoverBgColor, activeBgColor, baseBgGetter)
 	local targetScale = pressScale or 0.975
 	local uiScale = guiObject:FindFirstChildOfClass("UIScale")
@@ -174,10 +148,7 @@ local function addTouchAnimation(guiObject, pressScale, hoverBgColor, activeBgCo
 	local isDown = false
 
 	local function getIdleColor()
-		if baseBgGetter then
-			return baseBgGetter()
-		end
-		return Theme.Card
+		return baseBgGetter and baseBgGetter() or Theme.Card
 	end
 
 	guiObject.MouseEnter:Connect(function()
@@ -236,19 +207,17 @@ local function makeDraggable(dragHandle, targetFrame, onTap)
 	end)
 
 	UserInputService.InputChanged:Connect(function(input)
-		if dragging and input == activeInput then
-			if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-				local delta = input.Position - dragStart
-				if delta.Magnitude > 5 then
-					moved = true
-				end
-				targetFrame.Position = UDim2.new(
-					startPos.X.Scale,
-					startPos.X.Offset + delta.X,
-					startPos.Y.Scale,
-					startPos.Y.Offset + delta.Y
-				)
+		if dragging and input == activeInput and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			local delta = input.Position - dragStart
+			if delta.Magnitude > 5 then
+				moved = true
 			end
+			targetFrame.Position = UDim2.new(
+				startPos.X.Scale,
+				startPos.X.Offset + delta.X,
+				startPos.Y.Scale,
+				startPos.Y.Offset + delta.Y
+			)
 		end
 	end)
 
@@ -283,13 +252,11 @@ local function makeBottomRightResizable(gripHandle, targetFrame, minSize, maxSiz
 	end)
 
 	UserInputService.InputChanged:Connect(function(input)
-		if resizing and input == activeInput then
-			if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-				local delta = input.Position - resizeStart
-				local newW = math.clamp(startSize.X.Offset + delta.X, minSize.X, maxSize.X)
-				local newH = math.clamp(startSize.Y.Offset + delta.Y, minSize.Y, maxSize.Y)
-				targetFrame.Size = UDim2.fromOffset(newW, newH)
-			end
+		if resizing and input == activeInput and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			local delta = input.Position - resizeStart
+			local newW = math.clamp(startSize.X.Offset + delta.X, minSize.X, maxSize.X)
+			local newH = math.clamp(startSize.Y.Offset + delta.Y, minSize.Y, maxSize.Y)
+			targetFrame.Size = UDim2.fromOffset(newW, newH)
 		end
 	end)
 
@@ -306,14 +273,14 @@ end
 
 function Library:CreateWindow(options)
 	options = options or {}
-	local titleText = options.Title or "Kerr Hub"
-	local subtitleText = options.Subtitle or ""
+	local titleText = options.Title or "KERR HUB"
+	local tagText = options.Tag or "v1.0"
 	local toggleKey = options.ToggleKey or Enum.KeyCode.RightShift
-	local baseSize = options.Size or UDim2.fromOffset(720, 460)
-	local minSize = options.MinSize or Vector2.new(420, 280)
+	local baseSize = options.Size or UDim2.fromOffset(780, 470)
+	local minSize = options.MinSize or Vector2.new(540, 320)
 	local maxSize = options.MaxSize or Vector2.new(1280, 860)
 	local defaultAccent = typeof(options.Accent) == "Color3" and options.Accent or DefaultTheme.Accent
-	local toggleLogoUrl = options.ToggleLogoUrl or CUSTOM_TOGGLE_LOGO_URL
+	local toggleLogoUrl = options.ToggleLogoUrl or TOGGLE_LOGO_URL
 	Theme.Accent = defaultAccent
 
 	local parentGui = getParentGui()
@@ -330,13 +297,12 @@ function Library:CreateWindow(options)
 	})
 
 	local accentListeners = {}
-
 	local function registerAccentElement(callback)
 		table.insert(accentListeners, callback)
 		callback(Theme.Accent)
 	end
 
-	-- Notification Stack (Max 3 Active Cards)
+	-- Notifications (Max 3 Active)
 	local maxNotifications = 3
 	local activeNotifications = {}
 
@@ -346,7 +312,7 @@ function Library:CreateWindow(options)
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -14, 0, 14),
 		Size = UDim2.fromOffset(252, 220),
-		ZIndex = 50,
+		ZIndex = 60,
 		Parent = screenGui,
 	}, {
 		create("UIListLayout", {
@@ -358,6 +324,7 @@ function Library:CreateWindow(options)
 		}),
 	})
 
+	-- Toggle Button
 	local toggleButton = create("TextButton", {
 		Name = "RoundToggleButton",
 		Text = "KH",
@@ -365,11 +332,10 @@ function Library:CreateWindow(options)
 		TextSize = 16,
 		TextColor3 = Theme.Text,
 		BackgroundColor3 = Theme.Sidebar,
-		BackgroundTransparency = 0,
 		ClipsDescendants = true,
 		Size = UDim2.fromOffset(56, 56),
-		Position = UDim2.new(0, 18, 0.5, -28),
-		ZIndex = 30,
+		Position = UDim2.new(0, 16, 0.5, -28),
+		ZIndex = 40,
 		Active = true,
 		AutoButtonColor = false,
 		Parent = screenGui,
@@ -385,103 +351,171 @@ function Library:CreateWindow(options)
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
 		Visible = false,
-		ZIndex = 31,
+		ZIndex = 41,
 		Parent = toggleButton,
 	}, {
 		corner("round"),
 	})
 
-	task.spawn(function()
-		local customAsset = loadCustomImageAsset(toggleLogoUrl, "kerrhub_toggle_logo.jpg")
+	local function applyToggleLogo(url)
+		local customAsset = loadCustomImageAsset(url, "kerrhub_toggle_logo.jpg")
 		if customAsset and toggleLogoImage and toggleLogoImage.Parent then
 			toggleLogoImage.Image = customAsset
 			toggleLogoImage.Visible = true
 			toggleButton.Text = ""
 		end
-	end)
+	end
+
+	task.spawn(applyToggleLogo, toggleLogoUrl)
 
 	local toggleStroke = toggleButton:FindFirstChildOfClass("UIStroke")
 	local toggleScale = create("UIScale", { Scale = 1, Parent = toggleButton })
 
+	-- Main Window
 	local mainFrame = create("Frame", {
 		Name = "MainFrame",
 		Size = baseSize,
 		Position = UDim2.fromScale(0.5, 0.5) - UDim2.fromOffset(baseSize.X.Offset / 2, baseSize.Y.Offset / 2),
 		BackgroundColor3 = Theme.Background,
-		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 		Parent = screenGui,
 	}, {
-		corner(12),
+		corner(10),
 		stroke(Theme.Stroke, 1, 0),
 	})
 
-	-- Top Header
+	local railWidth = 46
+	local topBarHeight = 46
+
+	-- Left Icon Rail (VENYX-style)
+	local iconRail = create("Frame", {
+		Name = "IconRail",
+		Size = UDim2.new(0, railWidth, 1, 0),
+		Position = UDim2.fromOffset(0, 0),
+		BackgroundColor3 = Theme.Sidebar,
+		BorderSizePixel = 0,
+		ZIndex = 4,
+		Parent = mainFrame,
+	}, {
+		stroke(Theme.Stroke, 1, 0),
+	})
+
+	local brandBadge = create("Frame", {
+		Name = "BrandMark",
+		BackgroundColor3 = Theme.Card,
+		Position = UDim2.fromOffset(9, 9),
+		Size = UDim2.fromOffset(28, 28),
+		ZIndex = 5,
+		Parent = iconRail,
+	}, {
+		corner(6),
+		stroke(Theme.Accent, 1, 0.2),
+	})
+
+	local brandBadgeStroke = brandBadge:FindFirstChildOfClass("UIStroke")
+
+	create("TextLabel", {
+		Text = "K",
+		Font = Enum.Font.GothamBlack,
+		TextSize = 14,
+		TextColor3 = Theme.Text,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 6,
+		Parent = brandBadge,
+	})
+
+	local railButtonsHolder = create("Frame", {
+		Name = "RailButtons",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(6, 48),
+		Size = UDim2.new(1, -12, 1, -56),
+		ZIndex = 5,
+		Parent = iconRail,
+	}, {
+		create("UIListLayout", {
+			Padding = UDim.new(0, 6),
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+
+	-- Top Header Bar (Brand + Tag + Sub-tab Pills + Search + Close)
 	local header = create("Frame", {
 		Name = "Header",
-		Size = UDim2.new(1, 0, 0, 48),
+		Size = UDim2.new(1, -railWidth, 0, topBarHeight),
+		Position = UDim2.fromOffset(railWidth, 0),
 		BackgroundColor3 = Theme.Sidebar,
-		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
 		ZIndex = 3,
 		Active = true,
 		Parent = mainFrame,
 	}, {
-		corner(12),
+		stroke(Theme.Stroke, 1, 0),
 	})
-
-	create("Frame", {
-		Size = UDim2.new(1, 0, 0, 12),
-		Position = UDim2.fromOffset(0, 36),
-		BackgroundColor3 = Theme.Sidebar,
-		BackgroundTransparency = 0,
-		BorderSizePixel = 0,
-		ZIndex = 3,
-		Parent = header,
-	})
-
-	local hasSubtitle = subtitleText ~= ""
 
 	create("TextLabel", {
 		Text = titleText,
 		Font = Enum.Font.GothamBold,
-		TextSize = 15,
+		TextSize = 14,
 		TextColor3 = Theme.Text,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		BackgroundTransparency = 1,
 		ZIndex = 4,
-		Position = hasSubtitle and UDim2.fromOffset(16, 8) or UDim2.fromOffset(16, 0),
-		Size = hasSubtitle and UDim2.new(0.45, 0, 0, 18) or UDim2.new(0.45, 0, 1, 0),
+		Position = UDim2.fromOffset(14, 0),
+		Size = UDim2.new(0, 110, 1, 0),
 		Parent = header,
 	})
 
-	if hasSubtitle then
-		create("TextLabel", {
-			Text = subtitleText,
-			Font = Enum.Font.Gotham,
-			TextSize = 11,
-			TextColor3 = Theme.SubText,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			BackgroundTransparency = 1,
-			ZIndex = 4,
-			Position = UDim2.fromOffset(16, 25),
-			Size = UDim2.new(0.45, 0, 0, 14),
-			Parent = header,
-		})
-	end
-
-	-- Search Bar with Vector Magnifying Glass Icon
-	local searchBoxFrame = create("Frame", {
-		Name = "SearchBar",
+	local versionPill = create("Frame", {
 		BackgroundColor3 = Theme.Card,
-		BackgroundTransparency = 0,
-		Size = UDim2.fromOffset(164, 28),
-		Position = UDim2.new(1, -212, 0.5, -14),
+		Position = UDim2.fromOffset(118, 13),
+		Size = UDim2.fromOffset(42, 20),
 		ZIndex = 4,
 		Parent = header,
 	}, {
-		corner(7),
+		corner(5),
+		stroke(Theme.Stroke, 1, 0),
+	})
+
+	create("TextLabel", {
+		Text = tagText,
+		Font = Enum.Font.GothamMedium,
+		TextSize = 10,
+		TextColor3 = Theme.SubText,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 5,
+		Parent = versionPill,
+	})
+
+	local subTabHolder = create("Frame", {
+		Name = "SubTabHolder",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(172, 9),
+		Size = UDim2.new(1, -388, 0, 28),
+		ClipsDescendants = true,
+		ZIndex = 4,
+		Parent = header,
+	}, {
+		create("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			Padding = UDim.new(0, 6),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+
+	local searchBoxFrame = create("Frame", {
+		Name = "SearchBar",
+		BackgroundColor3 = Theme.Card,
+		Size = UDim2.fromOffset(156, 28),
+		Position = UDim2.new(1, -202, 0.5, -14),
+		ZIndex = 4,
+		Parent = header,
+	}, {
+		corner(6),
 		stroke(Theme.Stroke, 1, 0),
 	})
 
@@ -501,7 +535,7 @@ function Library:CreateWindow(options)
 	local searchInput = create("TextBox", {
 		Name = "SearchInput",
 		Text = "",
-		PlaceholderText = "Search...",
+		PlaceholderText = "Search",
 		PlaceholderColor3 = Theme.SubText,
 		Font = Enum.Font.Gotham,
 		TextSize = 12,
@@ -510,20 +544,19 @@ function Library:CreateWindow(options)
 		ClearTextOnFocus = false,
 		BackgroundTransparency = 1,
 		ZIndex = 5,
-		Position = UDim2.fromOffset(27, 0),
-		Size = UDim2.new(1, -31, 1, 0),
+		Position = UDim2.fromOffset(26, 0),
+		Size = UDim2.new(1, -30, 1, 0),
 		Parent = searchBoxFrame,
 	})
 
 	local closeBtn = create("TextButton", {
-		Text = "×",
+		Text = "—",
 		Font = Enum.Font.GothamBold,
-		TextSize = 18,
+		TextSize = 14,
 		TextColor3 = Theme.SubText,
 		BackgroundColor3 = Theme.Card,
-		BackgroundTransparency = 0,
 		Size = UDim2.fromOffset(28, 28),
-		Position = UDim2.new(1, -40, 0.5, -14),
+		Position = UDim2.new(1, -38, 0.5, -14),
 		AutoButtonColor = false,
 		ZIndex = 4,
 		Parent = header,
@@ -536,93 +569,42 @@ function Library:CreateWindow(options)
 		return Theme.Card
 	end)
 
-	local function setWindowVisible(isVisible)
-		mainFrame.Visible = not not isVisible
-		TweenService:Create(toggleButton, SmoothOut, {
-			BackgroundColor3 = mainFrame.Visible and Theme.Sidebar or Theme.Accent,
-		}):Play()
-		TweenService:Create(toggleScale, PopSpring, {
-			Scale = mainFrame.Visible and 1 or 1.06,
-		}):Play()
-		task.delay(0.16, function()
-			if toggleScale and toggleScale.Parent then
-				TweenService:Create(toggleScale, SmoothOut, { Scale = 1 }):Play()
-			end
-		end)
-	end
-
-	registerAccentElement(function(newAccent)
-		if toggleStroke then
-			toggleStroke.Color = newAccent
-		end
-		if not mainFrame.Visible then
-			toggleButton.BackgroundColor3 = newAccent
-		end
-		if searchInput.Text ~= "" then
-			searchIcon.ImageColor3 = newAccent
-		end
-	end)
-
-	closeBtn.MouseButton1Click:Connect(function()
-		setWindowVisible(false)
-	end)
-
-	toggleButton.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			TweenService:Create(toggleScale, FastOut, { Scale = 0.9 }):Play()
-		end
-	end)
-
-	toggleButton.InputEnded:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			TweenService:Create(toggleScale, PopSpring, { Scale = 1 }):Play()
-		end
-	end)
-
-	makeDraggable(header, mainFrame, nil)
-	makeDraggable(toggleButton, toggleButton, function()
-		setWindowVisible(not mainFrame.Visible)
-	end)
-
-	-- Sidebar
-	local sidebarWidth = 160
-	local sidebar = create("Frame", {
-		Name = "Sidebar",
-		Size = UDim2.new(0, sidebarWidth, 1, -48),
-		Position = UDim2.fromOffset(0, 48),
-		BackgroundColor3 = Theme.Sidebar,
-		BackgroundTransparency = 0,
-		BorderSizePixel = 0,
-		ZIndex = 3,
-		Parent = mainFrame,
-	})
-
-	create("UIListLayout", {
-		Padding = UDim.new(0, 6),
-		SortOrder = Enum.SortOrder.LayoutOrder,
-		Parent = sidebar,
-	})
-
-	create("UIPadding", {
-		PaddingTop = UDim.new(0, 10),
-		PaddingLeft = UDim.new(0, 10),
-		PaddingRight = UDim.new(0, 10),
-		Parent = sidebar,
-	})
-
-	-- Content Container
-	local contentArea = create("Frame", {
-		Name = "ContentArea",
-		Size = UDim2.new(1, -sidebarWidth, 1, -48),
-		Position = UDim2.fromOffset(sidebarWidth, 48),
+	-- Section Title Strip under Top Header (e.g., "Settings")
+	local sectionBar = create("Frame", {
+		Name = "SectionBar",
+		Size = UDim2.new(1, -railWidth, 0, 34),
+		Position = UDim2.fromOffset(railWidth, topBarHeight),
 		BackgroundColor3 = Theme.Background,
-		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
 		ZIndex = 2,
 		Parent = mainFrame,
 	})
 
-	-- Large Bottom-Right Resize Grip
+	local sectionTitleLabel = create("TextLabel", {
+		Text = "Settings",
+		Font = Enum.Font.GothamBold,
+		TextSize = 15,
+		TextColor3 = Theme.Text,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(16, 4),
+		Size = UDim2.new(1, -32, 0, 24),
+		ZIndex = 3,
+		Parent = sectionBar,
+	})
+
+	-- Dual-Column Content Area
+	local contentArea = create("Frame", {
+		Name = "ContentArea",
+		Size = UDim2.new(1, -railWidth, 1, -(topBarHeight + 34)),
+		Position = UDim2.fromOffset(railWidth, topBarHeight + 34),
+		BackgroundColor3 = Theme.Background,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+		Parent = mainFrame,
+	})
+
+	-- Bottom-Right Resize Grip
 	local resizeGrip = create("TextButton", {
 		Name = "BottomRightResizeGrip",
 		Text = "◢",
@@ -674,6 +656,168 @@ function Library:CreateWindow(options)
 		}):Play()
 	end)
 
+	-- Optional Floating Quick Bar (Right side, like VENYX)
+	local quickBar = create("Frame", {
+		Name = "QuickBar",
+		Size = UDim2.fromOffset(184, 112),
+		Position = UDim2.new(1, -204, 0.14, 0),
+		BackgroundColor3 = Theme.Sidebar,
+		Visible = false,
+		ZIndex = 22,
+		Active = true,
+		Parent = screenGui,
+	}, {
+		corner(8),
+		stroke(Theme.Stroke, 1, 0),
+	})
+
+	local quickBarHeader = create("Frame", {
+		Size = UDim2.new(1, 0, 0, 24),
+		BackgroundColor3 = Theme.Card,
+		ZIndex = 23,
+		Parent = quickBar,
+	}, {
+		corner(8),
+	})
+
+	create("TextLabel", {
+		Text = "QUICK BAR",
+		Font = Enum.Font.GothamBold,
+		TextSize = 10,
+		TextColor3 = Theme.SubText,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(10, 0),
+		Size = UDim2.new(1, -20, 1, 0),
+		ZIndex = 24,
+		Parent = quickBarHeader,
+	})
+
+	local quickBarList = create("Frame", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(8, 30),
+		Size = UDim2.new(1, -16, 1, -36),
+		ZIndex = 23,
+		Parent = quickBar,
+	}, {
+		create("UIListLayout", {
+			Padding = UDim.new(0, 6),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+
+	makeDraggable(quickBarHeader, quickBar, nil)
+
+	-- Optional Side List Panel (Right side, like VENYX Steal/Value list)
+	local sidePanel = create("Frame", {
+		Name = "SidePanel",
+		Size = UDim2.fromOffset(230, 260),
+		Position = UDim2.new(1, -246, 0.42, 0),
+		BackgroundColor3 = Theme.Sidebar,
+		Visible = false,
+		ZIndex = 21,
+		Active = true,
+		Parent = screenGui,
+	}, {
+		corner(8),
+		stroke(Theme.Stroke, 1, 0),
+	})
+
+	local sidePanelHeader = create("Frame", {
+		Size = UDim2.new(1, 0, 0, 32),
+		BackgroundColor3 = Theme.Card,
+		ZIndex = 22,
+		Parent = sidePanel,
+	}, {
+		corner(8),
+	})
+
+	local sidePanelTitle = create("TextLabel", {
+		Text = "Panel",
+		Font = Enum.Font.GothamBold,
+		TextSize = 12,
+		TextColor3 = Theme.Text,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(10, 0),
+		Size = UDim2.new(1, -20, 1, 0),
+		ZIndex = 23,
+		Parent = sidePanelHeader,
+	})
+
+	local sidePanelScroll = create("ScrollingFrame", {
+		Size = UDim2.new(1, -12, 1, -40),
+		Position = UDim2.fromOffset(6, 36),
+		BackgroundTransparency = 1,
+		ScrollBarThickness = 2,
+		ScrollBarImageColor3 = Theme.Accent,
+		CanvasSize = UDim2.fromOffset(0, 0),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		BorderSizePixel = 0,
+		ZIndex = 22,
+		Parent = sidePanel,
+	}, {
+		create("UIListLayout", {
+			Padding = UDim.new(0, 6),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+
+	makeDraggable(sidePanelHeader, sidePanel, nil)
+
+	local function setWindowVisible(isVisible)
+		mainFrame.Visible = not not isVisible
+		TweenService:Create(toggleButton, SmoothOut, {
+			BackgroundColor3 = mainFrame.Visible and Theme.Sidebar or Theme.Accent,
+		}):Play()
+		TweenService:Create(toggleScale, PopSpring, {
+			Scale = mainFrame.Visible and 1 or 1.06,
+		}):Play()
+		task.delay(0.16, function()
+			if toggleScale and toggleScale.Parent then
+				TweenService:Create(toggleScale, SmoothOut, { Scale = 1 }):Play()
+			end
+		end)
+	end
+
+	registerAccentElement(function(newAccent)
+		if toggleStroke then
+			toggleStroke.Color = newAccent
+		end
+		if brandBadgeStroke then
+			brandBadgeStroke.Color = newAccent
+		end
+		sidePanelScroll.ScrollBarImageColor3 = newAccent
+		if not mainFrame.Visible then
+			toggleButton.BackgroundColor3 = newAccent
+		end
+		if searchInput.Text ~= "" then
+			searchIcon.ImageColor3 = newAccent
+		end
+	end)
+
+	closeBtn.MouseButton1Click:Connect(function()
+		setWindowVisible(false)
+	end)
+
+	toggleButton.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			TweenService:Create(toggleScale, FastOut, { Scale = 0.9 }):Play()
+		end
+	end)
+
+	toggleButton.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			TweenService:Create(toggleScale, PopSpring, { Scale = 1 }):Play()
+		end
+	end)
+
+	makeDraggable(header, mainFrame, nil)
+	makeDraggable(sectionBar, mainFrame, nil)
+	makeDraggable(toggleButton, toggleButton, function()
+		setWindowVisible(not mainFrame.Visible)
+	end)
+
 	UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		if not gameProcessed and input.KeyCode == toggleKey then
 			setWindowVisible(not mainFrame.Visible)
@@ -685,18 +829,13 @@ function Library:CreateWindow(options)
 		ActiveTab = nil,
 		DefaultAccent = defaultAccent,
 		_syncCallbacks = {},
-		_screenGui = screenGui,
 	}
 
 	local function applySearchFilter()
 		local query = string.lower(searchInput.Text or "")
 		for _, tabObj in ipairs(window.Tabs) do
 			for _, entry in ipairs(tabObj._items) do
-				if query == "" or string.find(string.lower(entry.Label), query, 1, true) then
-					entry.Frame.Visible = true
-				else
-					entry.Frame.Visible = false
-				end
+				entry.Frame.Visible = (query == "" or string.find(string.lower(entry.Label), query, 1, true) ~= nil)
 			end
 		end
 	end
@@ -711,12 +850,158 @@ function Library:CreateWindow(options)
 	end
 
 	function window:SetToggleLogo(url)
-		local customAsset = loadCustomImageAsset(url, "kerrhub_toggle_logo.jpg")
-		if customAsset then
-			toggleLogoImage.Image = customAsset
-			toggleLogoImage.Visible = true
-			toggleButton.Text = ""
+		applyToggleLogo(url)
+	end
+
+	function window:SetQuickBarVisible(vis)
+		quickBar.Visible = not not vis
+	end
+
+	function window:AddQuickBarToggle(cfg)
+		cfg = cfg or {}
+		quickBar.Visible = true
+		local labelText = tostring(cfg.Name or "Quick Option")
+		local state = cfg.Default == true
+
+		local row = create("Frame", {
+			BackgroundColor3 = Theme.Card,
+			Size = UDim2.new(1, 0, 0, 28),
+			ZIndex = 24,
+			Parent = quickBarList,
+		}, {
+			corner(6),
+			stroke(Theme.Stroke, 1, 0),
+		})
+
+		create("TextLabel", {
+			Text = labelText,
+			Font = Enum.Font.GothamMedium,
+			TextSize = 11,
+			TextColor3 = Theme.Text,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(8, 0),
+			Size = UDim2.new(1, -46, 1, 0),
+			ZIndex = 25,
+			Parent = row,
+		})
+
+		local sw = create("TextButton", {
+			Text = "",
+			BackgroundColor3 = state and Theme.Accent or Theme.ToggleOff,
+			Size = UDim2.fromOffset(30, 16),
+			Position = UDim2.new(1, -36, 0.5, -8),
+			AutoButtonColor = false,
+			ZIndex = 25,
+			Parent = row,
+		}, {
+			corner(8),
+		})
+
+		local kb = create("Frame", {
+			Size = UDim2.fromOffset(12, 12),
+			Position = state and UDim2.fromOffset(16, 2) or UDim2.fromOffset(2, 2),
+			BackgroundColor3 = Theme.Text,
+			ZIndex = 26,
+			Parent = sw,
+		}, {
+			corner(6),
+		})
+
+		registerAccentElement(function(newAccent)
+			if state then
+				sw.BackgroundColor3 = newAccent
+			end
+		end)
+
+		sw.MouseButton1Click:Connect(function()
+			state = not state
+			TweenService:Create(sw, SmoothOut, { BackgroundColor3 = state and Theme.Accent or Theme.ToggleOff }):Play()
+			TweenService:Create(kb, PopSpring, { Position = state and UDim2.fromOffset(16, 2) or UDim2.fromOffset(2, 2) }):Play()
+			if cfg.Callback then
+				task.spawn(cfg.Callback, state)
+			end
+		end)
+	end
+
+	function window:SetSidePanelVisible(vis, title)
+		sidePanel.Visible = not not vis
+		if title then
+			sidePanelTitle.Text = tostring(title)
 		end
+	end
+
+	function window:AddSidePanelEntry(cfg)
+		cfg = cfg or {}
+		sidePanel.Visible = true
+		local entryTitle = tostring(cfg.Title or "Item")
+		local entrySub = tostring(cfg.Subtitle or "")
+		local actionLabel = tostring(cfg.ActionText or "Action")
+
+		local itemCard = create("Frame", {
+			BackgroundColor3 = Theme.Card,
+			Size = UDim2.new(1, 0, 0, 50),
+			ZIndex = 23,
+			Parent = sidePanelScroll,
+		}, {
+			corner(6),
+			stroke(Theme.Stroke, 1, 0),
+		})
+
+		create("TextLabel", {
+			Text = entryTitle,
+			Font = Enum.Font.GothamBold,
+			TextSize = 11,
+			TextColor3 = Theme.Text,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(8, 6),
+			Size = UDim2.new(1, -66, 0, 14),
+			ZIndex = 24,
+			Parent = itemCard,
+		})
+
+		create("TextLabel", {
+			Text = entrySub,
+			Font = Enum.Font.Gotham,
+			TextSize = 10,
+			TextColor3 = Theme.SubText,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(8, 22),
+			Size = UDim2.new(1, -66, 0, 14),
+			ZIndex = 24,
+			Parent = itemCard,
+		})
+
+		local actBtn = create("TextButton", {
+			Text = actionLabel,
+			Font = Enum.Font.GothamBold,
+			TextSize = 10,
+			TextColor3 = Theme.Text,
+			BackgroundColor3 = Theme.Accent,
+			Position = UDim2.new(1, -54, 0.5, -10),
+			Size = UDim2.fromOffset(46, 20),
+			AutoButtonColor = false,
+			ZIndex = 24,
+			Parent = itemCard,
+		}, {
+			corner(5),
+		})
+
+		registerAccentElement(function(newAccent)
+			actBtn.BackgroundColor3 = newAccent
+		end)
+
+		actBtn.MouseButton1Click:Connect(function()
+			if cfg.Callback then
+				task.spawn(cfg.Callback)
+			end
+		end)
+
+		return itemCard
 	end
 
 	function window:SetSize(width, height)
@@ -741,12 +1026,6 @@ function Library:CreateWindow(options)
 		window:SetAccent(window.DefaultAccent)
 		for _, cb in ipairs(window._syncCallbacks) do
 			pcall(cb, window.DefaultAccent)
-		end
-	end
-
-	function window:Destroy()
-		if screenGui and screenGui.Parent then
-			screenGui:Destroy()
 		end
 	end
 
@@ -802,7 +1081,6 @@ function Library:CreateWindow(options)
 		local toast = create("Frame", {
 			Name = "NotifyCard",
 			BackgroundColor3 = Color3.fromRGB(36, 38, 46),
-			BackgroundTransparency = 0,
 			Position = UDim2.fromOffset(cardWidth + 16, 0),
 			Size = UDim2.fromOffset(cardWidth, cardHeight),
 			Parent = holder,
@@ -813,7 +1091,6 @@ function Library:CreateWindow(options)
 
 		local badgeBox = create("Frame", {
 			BackgroundColor3 = Color3.fromRGB(48, 51, 62),
-			BackgroundTransparency = 0,
 			Position = UDim2.fromOffset(10, 12),
 			Size = UDim2.fromOffset(30, 30),
 			Parent = toast,
@@ -899,10 +1176,9 @@ function Library:CreateWindow(options)
 		table.insert(activeNotifications, entry)
 
 		TweenService:Create(toast, SmoothOut, { Position = UDim2.fromOffset(0, 0) }):Play()
-		local progressTween = TweenService:Create(barFill, TweenInfo.new(duration, Enum.EasingStyle.Linear, Enum.EasingDirection.Out), {
+		TweenService:Create(barFill, TweenInfo.new(duration, Enum.EasingStyle.Linear, Enum.EasingDirection.Out), {
 			Size = UDim2.new(0, 0, 1, 0),
-		})
-		progressTween:Play()
+		}):Play()
 
 		task.spawn(function()
 			local remaining = duration
@@ -918,7 +1194,7 @@ function Library:CreateWindow(options)
 		end)
 	end
 
-	function window:CreateTab(tabName)
+	function window:CreateTab(tabName, railShortText)
 		local page = create("ScrollingFrame", {
 			Name = tabName .. "_Page",
 			Size = UDim2.new(1, 0, 1, 0),
@@ -931,81 +1207,139 @@ function Library:CreateWindow(options)
 			BorderSizePixel = 0,
 			Parent = contentArea,
 		}, {
-			create("UIListLayout", {
-				Padding = UDim.new(0, 8),
-				SortOrder = Enum.SortOrder.LayoutOrder,
-			}),
 			create("UIPadding", {
-				PaddingTop = UDim.new(0, 12),
+				PaddingTop = UDim.new(0, 8),
 				PaddingLeft = UDim.new(0, 12),
 				PaddingRight = UDim.new(0, 12),
 				PaddingBottom = UDim.new(0, 48),
 			}),
 		})
 
+		local columnsGrid = create("Frame", {
+			Name = "ColumnsGrid",
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Parent = page,
+		}, {
+			create("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				Padding = UDim.new(0, 12),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		})
+
+		local function makeColumn(colName)
+			return create("Frame", {
+				Name = colName,
+				BackgroundColor3 = Theme.Sidebar,
+				Size = UDim2.new(0.5, -6, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				Parent = columnsGrid,
+			}, {
+				corner(8),
+				stroke(Theme.Stroke, 1, 0),
+				create("UIListLayout", {
+					Padding = UDim.new(0, 8),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+				create("UIPadding", {
+					PaddingTop = UDim.new(0, 10),
+					PaddingLeft = UDim.new(0, 10),
+					PaddingRight = UDim.new(0, 10),
+					PaddingBottom = UDim.new(0, 12),
+				}),
+			})
+		end
+
+		local leftColumn = makeColumn("LeftColumn")
+		local rightColumn = makeColumn("RightColumn")
+
 		registerAccentElement(function(newAccent)
 			page.ScrollBarImageColor3 = newAccent
 		end)
 
-		local tabBtn = create("TextButton", {
-			Name = tabName .. "_Tab",
-			Text = tabName,
-			Font = Enum.Font.GothamMedium,
-			TextSize = 13,
+		local railBtn = create("TextButton", {
+			Name = tabName .. "_RailBtn",
+			Text = tostring(railShortText or string.sub(tabName, 1, 2)),
+			Font = Enum.Font.GothamBold,
+			TextSize = 11,
 			TextColor3 = Theme.SubText,
-			BackgroundColor3 = Theme.Sidebar,
-			BackgroundTransparency = 0,
-			Size = UDim2.new(1, 0, 0, 34),
+			BackgroundColor3 = Theme.Card,
+			Size = UDim2.fromOffset(32, 32),
 			AutoButtonColor = false,
-			ZIndex = 4,
-			Parent = sidebar,
+			ZIndex = 6,
+			Parent = railButtonsHolder,
 		}, {
-			corner(7),
+			corner(6),
+			stroke(Theme.Stroke, 1, 0),
 		})
 
-		local tabScale = create("UIScale", { Scale = 1, Parent = tabBtn })
-
-		tabBtn.InputBegan:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-				TweenService:Create(tabScale, FastOut, { Scale = 0.96 }):Play()
-			end
-		end)
-
-		tabBtn.InputEnded:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-				TweenService:Create(tabScale, PopSpring, { Scale = 1 }):Play()
-			end
-		end)
+		local subPillBtn = create("TextButton", {
+			Name = tabName .. "_Pill",
+			Text = tabName,
+			Font = Enum.Font.GothamMedium,
+			TextSize = 11,
+			TextColor3 = Theme.SubText,
+			BackgroundColor3 = Theme.Card,
+			Size = UDim2.fromOffset(88, 24),
+			AutoButtonColor = false,
+			ZIndex = 5,
+			Parent = subTabHolder,
+		}, {
+			corner(6),
+			stroke(Theme.Stroke, 1, 0),
+		})
 
 		local function selectTab()
 			for _, t in ipairs(window.Tabs) do
 				t.Page.Visible = false
-				TweenService:Create(t.Button, SmoothOut, {
-					BackgroundColor3 = Theme.Sidebar,
+				TweenService:Create(t.RailButton, SmoothOut, {
+					BackgroundColor3 = Theme.Card,
+					TextColor3 = Theme.SubText,
+				}):Play()
+				TweenService:Create(t.PillButton, SmoothOut, {
+					BackgroundColor3 = Theme.Card,
 					TextColor3 = Theme.SubText,
 				}):Play()
 			end
 			page.Visible = true
-			TweenService:Create(tabBtn, SmoothOut, {
-				BackgroundColor3 = Theme.Card,
+			sectionTitleLabel.Text = tabName
+			TweenService:Create(railBtn, SmoothOut, {
+				BackgroundColor3 = Theme.Accent,
+				TextColor3 = Theme.Text,
+			}):Play()
+			TweenService:Create(subPillBtn, SmoothOut, {
+				BackgroundColor3 = Theme.CardActive,
 				TextColor3 = Theme.Text,
 			}):Play()
 			window.ActiveTab = tabName
 			applySearchFilter()
 		end
 
-		tabBtn.MouseButton1Click:Connect(selectTab)
+		railBtn.MouseButton1Click:Connect(selectTab)
+		subPillBtn.MouseButton1Click:Connect(selectTab)
 
 		local tabObj = {
 			Name = tabName,
 			Page = page,
-			Button = tabBtn,
+			LeftColumn = leftColumn,
+			RightColumn = rightColumn,
+			RailButton = railBtn,
+			PillButton = subPillBtn,
 			_items = {},
 		}
 		table.insert(window.Tabs, tabObj)
 
 		if #window.Tabs == 1 then
 			selectTab()
+		end
+
+		local function getParentCol(cfg)
+			if cfg and tostring(cfg.Side or cfg.Column or ""):lower() == "right" then
+				return rightColumn
+			end
+			return leftColumn
 		end
 
 		local function registerItem(frame, itemLabel)
@@ -1015,110 +1349,49 @@ function Library:CreateWindow(options)
 			})
 		end
 
-		function tabObj:AddSection(sectionTitle)
-			local secFrame = create("Frame", {
-				BackgroundTransparency = 1,
-				Size = UDim2.new(1, 0, 0, 22),
-				Parent = page,
-			})
-
-			create("TextLabel", {
-				Text = string.upper(tostring(sectionTitle or "SECTION")),
+		function tabObj:AddSection(cfg)
+			cfg = type(cfg) == "table" and cfg or { Name = tostring(cfg or "SECTION") }
+			local parentCol = getParentCol(cfg)
+			local headerLbl = create("TextLabel", {
+				Text = string.upper(tostring(cfg.Name or "SECTION")),
 				Font = Enum.Font.GothamBold,
-				TextSize = 11,
+				TextSize = 10,
 				TextColor3 = Theme.SubText,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(4, 2),
-				Size = UDim2.new(1, -8, 1, 0),
-				Parent = secFrame,
-			})
-
-			registerItem(secFrame, tostring(sectionTitle or ""))
-			return secFrame
-		end
-
-		function tabObj:AddParagraph(cfg)
-			cfg = type(cfg) == "table" and cfg or {}
-			local pTitle = tostring(cfg.Title or "Info")
-			local pContent = tostring(cfg.Content or "")
-
-			local pCard = create("Frame", {
-				BackgroundColor3 = Theme.Card,
-				BackgroundTransparency = 0,
-				Size = UDim2.new(1, 0, 0, 58),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				Parent = page,
-			}, {
-				corner(8),
-				stroke(Theme.Stroke, 1, 0),
-				create("UIPadding", {
-					PaddingTop = UDim.new(0, 8),
-					PaddingBottom = UDim.new(0, 8),
-					PaddingLeft = UDim.new(0, 12),
-					PaddingRight = UDim.new(0, 12),
-				}),
-				create("UIListLayout", {
-					Padding = UDim.new(0, 3),
-					SortOrder = Enum.SortOrder.LayoutOrder,
-				}),
-			})
-
-			create("TextLabel", {
-				Text = pTitle,
-				Font = Enum.Font.GothamBold,
-				TextSize = 12,
-				TextColor3 = Theme.Text,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				BackgroundTransparency = 1,
 				Size = UDim2.new(1, 0, 0, 16),
-				Parent = pCard,
+				Parent = parentCol,
 			})
-
-			create("TextLabel", {
-				Text = pContent,
-				Font = Enum.Font.Gotham,
-				TextSize = 11,
-				TextColor3 = Theme.SubText,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextYAlignment = Enum.TextYAlignment.Top,
-				TextWrapped = true,
-				AutomaticSize = Enum.AutomaticSize.Y,
-				BackgroundTransparency = 1,
-				Size = UDim2.new(1, 0, 0, 16),
-				Parent = pCard,
-			})
-
-			registerItem(pCard, pTitle .. " " .. pContent)
-			return pCard
+			registerItem(headerLbl, headerLbl.Text)
+			return headerLbl
 		end
 
 		function tabObj:AddButton(cfg)
 			cfg = cfg or {}
+			local parentCol = getParentCol(cfg)
 			local itemName = cfg.Name or "Button"
 			local actionText = tostring(cfg.ActionText or "Run")
 
 			local btnCard = create("TextButton", {
 				Text = "",
 				BackgroundColor3 = Theme.Card,
-				BackgroundTransparency = 0,
-				Size = UDim2.new(1, 0, 0, 38),
+				Size = UDim2.new(1, 0, 0, 36),
 				AutoButtonColor = false,
-				Parent = page,
+				Parent = parentCol,
 			}, {
-				corner(8),
+				corner(7),
 				stroke(Theme.Stroke, 1, 0),
 			})
 
 			create("TextLabel", {
 				Text = itemName,
 				Font = Enum.Font.GothamMedium,
-				TextSize = 13,
+				TextSize = 12,
 				TextColor3 = Theme.Text,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(12, 0),
-				Size = UDim2.new(1, -80, 1, 0),
+				Position = UDim2.fromOffset(10, 0),
+				Size = UDim2.new(1, -68, 1, 0),
 				Parent = btnCard,
 			})
 
@@ -1128,8 +1401,8 @@ function Library:CreateWindow(options)
 				TextSize = 11,
 				TextColor3 = Theme.Accent,
 				BackgroundTransparency = 1,
-				Position = UDim2.new(1, -56, 0, 0),
-				Size = UDim2.fromOffset(44, 38),
+				Position = UDim2.new(1, -54, 0, 0),
+				Size = UDim2.fromOffset(44, 36),
 				Parent = btnCard,
 			})
 
@@ -1153,49 +1426,49 @@ function Library:CreateWindow(options)
 
 		function tabObj:AddToggle(cfg)
 			cfg = cfg or {}
+			local parentCol = getParentCol(cfg)
 			local itemName = cfg.Name or "Toggle"
 			local state = cfg.Default == true
 
 			local card = create("Frame", {
 				BackgroundColor3 = Theme.Card,
-				BackgroundTransparency = 0,
-				Size = UDim2.new(1, 0, 0, 38),
-				Parent = page,
+				Size = UDim2.new(1, 0, 0, 36),
+				Parent = parentCol,
 			}, {
-				corner(8),
+				corner(7),
 				stroke(Theme.Stroke, 1, 0),
 			})
 
 			create("TextLabel", {
 				Text = itemName,
 				Font = Enum.Font.GothamMedium,
-				TextSize = 13,
+				TextSize = 12,
 				TextColor3 = Theme.Text,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(12, 0),
-				Size = UDim2.new(1, -70, 1, 0),
+				Position = UDim2.fromOffset(10, 0),
+				Size = UDim2.new(1, -56, 1, 0),
 				Parent = card,
 			})
 
 			local switch = create("TextButton", {
 				Text = "",
 				BackgroundColor3 = state and Theme.Accent or Theme.ToggleOff,
-				Size = UDim2.fromOffset(40, 20),
-				Position = UDim2.new(1, -52, 0.5, -10),
+				Size = UDim2.fromOffset(36, 18),
+				Position = UDim2.new(1, -46, 0.5, -9),
 				AutoButtonColor = false,
 				Parent = card,
 			}, {
-				corner(10),
+				corner(9),
 			})
 
 			local knob = create("Frame", {
-				Size = UDim2.fromOffset(16, 16),
-				Position = state and UDim2.fromOffset(22, 2) or UDim2.fromOffset(2, 2),
+				Size = UDim2.fromOffset(14, 14),
+				Position = state and UDim2.fromOffset(20, 2) or UDim2.fromOffset(2, 2),
 				BackgroundColor3 = Theme.Text,
 				Parent = switch,
 			}, {
-				corner(8),
+				corner(7),
 			})
 
 			local knobScale = create("UIScale", { Scale = 1, Parent = knob })
@@ -1206,7 +1479,7 @@ function Library:CreateWindow(options)
 					BackgroundColor3 = state and Theme.Accent or Theme.ToggleOff,
 				}):Play()
 				TweenService:Create(knob, PopSpring, {
-					Position = state and UDim2.fromOffset(22, 2) or UDim2.fromOffset(2, 2),
+					Position = state and UDim2.fromOffset(20, 2) or UDim2.fromOffset(2, 2),
 				}):Play()
 				TweenService:Create(knobScale, FastOut, { Scale = 1.15 }):Play()
 				task.delay(0.11, function()
@@ -1247,6 +1520,7 @@ function Library:CreateWindow(options)
 
 		function tabObj:AddSlider(cfg)
 			cfg = cfg or {}
+			local parentCol = getParentCol(cfg)
 			local itemName = cfg.Name or "Slider"
 			local minVal = tonumber(cfg.Min) or 0
 			local maxVal = tonumber(cfg.Max) or 100
@@ -1268,11 +1542,10 @@ function Library:CreateWindow(options)
 
 			local card = create("Frame", {
 				BackgroundColor3 = Theme.Card,
-				BackgroundTransparency = 0,
-				Size = UDim2.new(1, 0, 0, 56),
-				Parent = page,
+				Size = UDim2.new(1, 0, 0, 52),
+				Parent = parentCol,
 			}, {
-				corner(9),
+				corner(7),
 				stroke(Theme.Stroke, 1, 0),
 			})
 
@@ -1281,20 +1554,19 @@ function Library:CreateWindow(options)
 			local titleLabel = create("TextLabel", {
 				Text = itemName,
 				Font = Enum.Font.GothamMedium,
-				TextSize = 13,
+				TextSize = 12,
 				TextColor3 = enabled and Theme.Text or Theme.Disabled,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(12, 6),
-				Size = UDim2.new(0.52, -12, 0, 18),
+				Position = UDim2.fromOffset(10, 5),
+				Size = UDim2.new(0.55, -10, 0, 16),
 				Parent = card,
 			})
 
 			local valuePill = create("Frame", {
-				BackgroundColor3 = Theme.Sidebar,
-				BackgroundTransparency = 0,
-				Position = UDim2.new(1, -104, 0, 6),
-				Size = UDim2.fromOffset(50, 18),
+				BackgroundColor3 = Theme.Background,
+				Position = UDim2.new(1, -56, 0, 5),
+				Size = UDim2.fromOffset(46, 16),
 				Parent = card,
 			}, {
 				corner("round"),
@@ -1307,40 +1579,17 @@ function Library:CreateWindow(options)
 			local valueLabel = create("TextLabel", {
 				Text = formatVal(value),
 				Font = Enum.Font.GothamBold,
-				TextSize = 11,
+				TextSize = 10,
 				TextColor3 = enabled and Theme.Accent or Theme.Disabled,
 				BackgroundTransparency = 1,
 				Size = UDim2.fromScale(1, 1),
 				Parent = valuePill,
 			})
 
-			local enableSwitch = create("TextButton", {
-				Name = "SliderToggle",
-				Text = "",
-				BackgroundColor3 = enabled and Theme.Accent or Theme.ToggleOff,
-				Size = UDim2.fromOffset(34, 18),
-				Position = UDim2.new(1, -46, 0, 7),
-				AutoButtonColor = false,
-				Parent = card,
-			}, {
-				corner(9),
-			})
-
-			local enableKnob = create("Frame", {
-				Size = UDim2.fromOffset(14, 14),
-				Position = enabled and UDim2.fromOffset(18, 2) or UDim2.fromOffset(2, 2),
-				BackgroundColor3 = Theme.Text,
-				Parent = enableSwitch,
-			}, {
-				corner(7),
-			})
-
-			local enableKnobScale = create("UIScale", { Scale = 1, Parent = enableKnob })
-
 			local track = create("Frame", {
 				BackgroundColor3 = Theme.ToggleOff,
-				Position = UDim2.fromOffset(12, 35),
-				Size = UDim2.new(1, -24, 0, 8),
+				Position = UDim2.fromOffset(10, 32),
+				Size = UDim2.new(1, -20, 0, 7),
 				Parent = card,
 			}, {
 				corner("round"),
@@ -1370,16 +1619,10 @@ function Library:CreateWindow(options)
 				Parent = track,
 			}, {
 				corner("round"),
-				create("UIGradient", {
-					Color = ColorSequence.new({
-						ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
-						ColorSequenceKeypoint.new(1, Color3.fromRGB(215, 220, 255)),
-					}),
-				}),
 			})
 
 			local thumbHalo = create("Frame", {
-				Size = UDim2.fromOffset(20, 20),
+				Size = UDim2.fromOffset(18, 18),
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.new(initRatio, 0, 0.5, 0),
 				BackgroundColor3 = Theme.Accent,
@@ -1391,7 +1634,7 @@ function Library:CreateWindow(options)
 			})
 
 			local thumb = create("Frame", {
-				Size = UDim2.fromOffset(13, 13),
+				Size = UDim2.fromOffset(12, 12),
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromScale(0.5, 0.5),
 				BackgroundColor3 = enabled and Theme.Text or Theme.Disabled,
@@ -1409,7 +1652,6 @@ function Library:CreateWindow(options)
 				thumbHalo.BackgroundColor3 = newAccent
 				if enabled then
 					valueLabel.TextColor3 = newAccent
-					enableSwitch.BackgroundColor3 = newAccent
 					fill.BackgroundColor3 = newAccent
 					if pillStroke then
 						pillStroke.Color = newAccent
@@ -1436,73 +1678,10 @@ function Library:CreateWindow(options)
 				end
 			end
 
-			local function setEnabledState(newEnabled, fireCallbacks)
-				enabled = not not newEnabled
-				if not enabled then
-					sliding = false
-					activeSlideInput = nil
-					TweenService:Create(thumbHaloScale, SmoothOut, { Scale = 1 }):Play()
-					TweenService:Create(pillScale, SmoothOut, { Scale = 1 }):Play()
-					if cardStroke then
-						TweenService:Create(cardStroke, SmoothOut, { Color = Theme.Stroke }):Play()
-					end
-				end
-
-				TweenService:Create(enableSwitch, SmoothOut, {
-					BackgroundColor3 = enabled and Theme.Accent or Theme.ToggleOff,
-				}):Play()
-				TweenService:Create(enableKnob, PopSpring, {
-					Position = enabled and UDim2.fromOffset(18, 2) or UDim2.fromOffset(2, 2),
-				}):Play()
-				TweenService:Create(enableKnobScale, FastOut, { Scale = 1.15 }):Play()
-				task.delay(0.11, function()
-					if enableKnobScale and enableKnobScale.Parent then
-						TweenService:Create(enableKnobScale, PopSpring, { Scale = 1 }):Play()
-					end
-				end)
-
-				TweenService:Create(titleLabel, SmoothOut, {
-					TextColor3 = enabled and Theme.Text or Theme.Disabled,
-				}):Play()
-				TweenService:Create(valueLabel, SmoothOut, {
-					TextColor3 = enabled and Theme.Accent or Theme.Disabled,
-				}):Play()
-				TweenService:Create(fill, SmoothOut, {
-					BackgroundColor3 = enabled and Theme.Accent or Theme.Disabled,
-				}):Play()
-				TweenService:Create(thumb, SmoothOut, {
-					BackgroundColor3 = enabled and Theme.Text or Theme.Disabled,
-				}):Play()
-				TweenService:Create(thumbHalo, SmoothOut, {
-					BackgroundTransparency = enabled and 0.72 or 1,
-				}):Play()
-				if pillStroke then
-					TweenService:Create(pillStroke, SmoothOut, {
-						Color = enabled and Theme.Accent or Theme.Stroke,
-					}):Play()
-				end
-				if thumbStroke then
-					TweenService:Create(thumbStroke, SmoothOut, {
-						Color = enabled and Theme.Accent or Theme.Stroke,
-					}):Play()
-				end
-
-				if fireCallbacks then
-					if cfg.OnToggle then
-						task.spawn(cfg.OnToggle, enabled)
-					end
-					if cfg.Callback then
-						task.spawn(cfg.Callback, enabled and value or nil, enabled)
-					end
-				end
-			end
-
 			local function applyValue(newVal, animate, fireCallback)
 				value = math.clamp(tonumber(newVal) or minVal, minVal, maxVal)
-				local rounded = math.floor(value * stepScale + 0.5) / stepScale
-				value = math.clamp(rounded, minVal, maxVal)
-				local actualRatio = (value - minVal) / (maxVal - minVal)
-				applyRatioVisual(actualRatio, animate)
+				value = math.clamp(math.floor(value * stepScale + 0.5) / stepScale, minVal, maxVal)
+				applyRatioVisual((value - minVal) / (maxVal - minVal), animate)
 				valueLabel.Text = formatVal(value)
 				if fireCallback and cfg.Callback then
 					task.spawn(cfg.Callback, value, enabled)
@@ -1514,13 +1693,8 @@ function Library:CreateWindow(options)
 					return
 				end
 				local rel = math.clamp((inputX - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1), 0, 1)
-				local rawVal = minVal + (maxVal - minVal) * rel
-				applyValue(rawVal, animate, true)
+				applyValue(minVal + (maxVal - minVal) * rel, animate, true)
 			end
-
-			enableSwitch.MouseButton1Click:Connect(function()
-				setEnabledState(not enabled, true)
-			end)
 
 			track.InputBegan:Connect(function(input)
 				if not enabled then
@@ -1529,9 +1703,8 @@ function Library:CreateWindow(options)
 				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 					sliding = true
 					activeSlideInput = input
-					TweenService:Create(thumbHaloScale, PopSpring, { Scale = 1.28 }):Play()
-					TweenService:Create(thumbHalo, FastOut, { BackgroundTransparency = 0.45 }):Play()
-					TweenService:Create(pillScale, PopSpring, { Scale = 1.08 }):Play()
+					TweenService:Create(thumbHaloScale, PopSpring, { Scale = 1.25 }):Play()
+					TweenService:Create(pillScale, PopSpring, { Scale = 1.06 }):Play()
 					if cardStroke then
 						TweenService:Create(cardStroke, FastOut, { Color = Theme.Accent }):Play()
 					end
@@ -1540,10 +1713,8 @@ function Library:CreateWindow(options)
 			end)
 
 			UserInputService.InputChanged:Connect(function(input)
-				if sliding and input == activeSlideInput then
-					if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-						updateFromX(input.Position.X, false)
-					end
+				if sliding and input == activeSlideInput and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+					updateFromX(input.Position.X, false)
 				end
 			end)
 
@@ -1552,7 +1723,6 @@ function Library:CreateWindow(options)
 					sliding = false
 					activeSlideInput = nil
 					TweenService:Create(thumbHaloScale, PopSpring, { Scale = 1 }):Play()
-					TweenService:Create(thumbHalo, SmoothOut, { BackgroundTransparency = enabled and 0.72 or 1 }):Play()
 					TweenService:Create(pillScale, SmoothOut, { Scale = 1 }):Play()
 					if cardStroke then
 						TweenService:Create(cardStroke, SmoothOut, { Color = Theme.Stroke }):Play()
@@ -1568,17 +1738,12 @@ function Library:CreateWindow(options)
 				Get = function()
 					return value
 				end,
-				SetEnabled = function(_, stateBool, fireCallback)
-					setEnabledState(stateBool, fireCallback ~= false)
-				end,
-				GetEnabled = function()
-					return enabled
-				end,
 			}
 		end
 
 		function tabObj:AddDropdown(cfg)
 			cfg = cfg or {}
+			local parentCol = getParentCol(cfg)
 			local itemName = cfg.Name or "Dropdown"
 			local optionsList = type(cfg.Options) == "table" and cfg.Options or {}
 			local selected = nil
@@ -1598,17 +1763,16 @@ function Library:CreateWindow(options)
 			end
 
 			local isOpen = false
-			local rowHeight = 28
-			local headerHeight = 38
+			local rowHeight = 26
+			local headerHeight = 36
 
 			local card = create("Frame", {
 				BackgroundColor3 = Theme.Card,
-				BackgroundTransparency = 0,
 				Size = UDim2.new(1, 0, 0, headerHeight),
 				ClipsDescendants = true,
-				Parent = page,
+				Parent = parentCol,
 			}, {
-				corner(8),
+				corner(7),
 				stroke(Theme.Stroke, 1, 0),
 			})
 
@@ -1623,16 +1787,16 @@ function Library:CreateWindow(options)
 			create("TextLabel", {
 				Text = itemName,
 				Font = Enum.Font.GothamMedium,
-				TextSize = 13,
+				TextSize = 12,
 				TextColor3 = Theme.Text,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(12, 0),
-				Size = UDim2.new(0.48, -12, 1, 0),
+				Position = UDim2.fromOffset(10, 0),
+				Size = UDim2.new(0.45, -10, 1, 0),
 				Parent = topBtn,
 			})
 
-			local valuePill = create("TextLabel", {
+			local valueBadge = create("TextLabel", {
 				Text = tostring(selected or "None") .. "  ▾",
 				Font = Enum.Font.GothamBold,
 				TextSize = 11,
@@ -1640,8 +1804,8 @@ function Library:CreateWindow(options)
 				TextXAlignment = Enum.TextXAlignment.Right,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 				BackgroundTransparency = 1,
-				Position = UDim2.new(0.48, 0, 0, 0),
-				Size = UDim2.new(0.52, -12, 1, 0),
+				Position = UDim2.new(0.45, 0, 0, 0),
+				Size = UDim2.new(0.55, -10, 1, 0),
 				Parent = topBtn,
 			})
 
@@ -1668,11 +1832,11 @@ function Library:CreateWindow(options)
 						TextColor3 = active and Theme.Text or Theme.SubText,
 					}):Play()
 				end
-				valuePill.Text = tostring(selected or "None") .. (isOpen and "  ▴" or "  ▾")
+				valueBadge.Text = tostring(selected or "None") .. (isOpen and "  ▴" or "  ▾")
 			end
 
 			registerAccentElement(function(newAccent)
-				valuePill.TextColor3 = newAccent
+				valueBadge.TextColor3 = newAccent
 				refreshOptionsVisual()
 			end)
 
@@ -1698,27 +1862,15 @@ function Library:CreateWindow(options)
 				local optBtn = create("TextButton", {
 					Text = optStr,
 					Font = Enum.Font.GothamMedium,
-					TextSize = 12,
+					TextSize = 11,
 					TextColor3 = Theme.SubText,
 					BackgroundColor3 = Theme.Sidebar,
 					Size = UDim2.new(1, 0, 0, rowHeight),
 					AutoButtonColor = false,
 					Parent = listHolder,
 				}, {
-					corner(6),
+					corner(5),
 				})
-
-				local optScale = create("UIScale", { Scale = 1, Parent = optBtn })
-				optBtn.InputBegan:Connect(function(input)
-					if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-						TweenService:Create(optScale, FastOut, { Scale = 0.97 }):Play()
-					end
-				end)
-				optBtn.InputEnded:Connect(function(input)
-					if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-						TweenService:Create(optScale, PopSpring, { Scale = 1 }):Play()
-					end
-				end)
 
 				optBtn.MouseButton1Click:Connect(function()
 					selectOption(optStr, true)
@@ -1745,123 +1897,17 @@ function Library:CreateWindow(options)
 			}
 		end
 
-		function tabObj:AddKeybind(cfg)
-			cfg = cfg or {}
-			local itemName = cfg.Name or "Keybind"
-			local currentKey = typeof(cfg.Default) == "EnumItem" and cfg.Default or nil
-			local listening = false
-
-			local card = create("Frame", {
-				BackgroundColor3 = Theme.Card,
-				BackgroundTransparency = 0,
-				Size = UDim2.new(1, 0, 0, 38),
-				Parent = page,
-			}, {
-				corner(8),
-				stroke(Theme.Stroke, 1, 0),
-			})
-
-			create("TextLabel", {
-				Text = itemName,
-				Font = Enum.Font.GothamMedium,
-				TextSize = 13,
-				TextColor3 = Theme.Text,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(12, 0),
-				Size = UDim2.new(1, -112, 1, 0),
-				Parent = card,
-			})
-
-			local bindBtn = create("TextButton", {
-				Text = currentKey and currentKey.Name or "None",
-				Font = Enum.Font.GothamBold,
-				TextSize = 11,
-				TextColor3 = Theme.Text,
-				BackgroundColor3 = Theme.Sidebar,
-				Size = UDim2.fromOffset(86, 24),
-				Position = UDim2.new(1, -98, 0.5, -12),
-				AutoButtonColor = false,
-				Parent = card,
-			}, {
-				corner(6),
-				stroke(Theme.Stroke, 1, 0),
-			})
-
-			addTouchAnimation(bindBtn, 0.93, Theme.CardHover, Theme.CardActive, function()
-				return Theme.Sidebar
-			end)
-
-			local function updateBindLabel()
-				if listening then
-					bindBtn.Text = "..."
-					bindBtn.TextColor3 = Theme.Accent
-				else
-					bindBtn.Text = currentKey and currentKey.Name or "None"
-					bindBtn.TextColor3 = currentKey and Theme.Text or Theme.SubText
-				end
-			end
-
-			registerAccentElement(function(newAccent)
-				if listening then
-					bindBtn.TextColor3 = newAccent
-				end
-			end)
-
-			local function setKey(newKey, fireChanged)
-				currentKey = newKey
-				listening = false
-				updateBindLabel()
-				if fireChanged and cfg.OnChange then
-					task.spawn(cfg.OnChange, currentKey)
-				end
-			end
-
-			bindBtn.MouseButton1Click:Connect(function()
-				listening = true
-				updateBindLabel()
-			end)
-
-			UserInputService.InputBegan:Connect(function(input, gameProcessed)
-				if listening then
-					if input.UserInputType == Enum.UserInputType.Keyboard then
-						if input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.Backspace then
-							setKey(nil, true)
-						elseif input.KeyCode ~= Enum.KeyCode.Unknown then
-							setKey(input.KeyCode, true)
-						end
-					end
-					return
-				end
-
-				if not gameProcessed and currentKey and input.UserInputType == Enum.UserInputType.Keyboard then
-					if input.KeyCode == currentKey and cfg.Callback then
-						task.spawn(cfg.Callback)
-					end
-				end
-			end)
-
-			registerItem(card, itemName)
-			return {
-				Set = function(_, newKey)
-					setKey(typeof(newKey) == "EnumItem" and newKey or nil, true)
-				end,
-				Get = function()
-					return currentKey
-				end,
-			}
-		end
-
 		function tabObj:AddColorPicker(cfg)
 			cfg = cfg or {}
+			local parentCol = getParentCol(cfg)
 			local itemName = cfg.Name or "Color"
 			local currentColor = typeof(cfg.Default) == "Color3" and cfg.Default or Theme.Accent
-			local applyToTheme = cfg.ApplyToTheme == true
+			local applyToTheme = cfg.ApplyToTheme ~= false
 
 			local h, s, v = Color3.toHSV(currentColor)
 			local isOpen = false
-			local collapsedHeight = 40
-			local expandedHeight = 206
+			local collapsedHeight = 38
+			local expandedHeight = 198
 
 			local presetSwatches = cfg.Presets or {
 				Color3.fromRGB(239, 68, 68),
@@ -1875,12 +1921,11 @@ function Library:CreateWindow(options)
 
 			local card = create("Frame", {
 				BackgroundColor3 = Theme.Card,
-				BackgroundTransparency = 0,
 				Size = UDim2.new(1, 0, 0, collapsedHeight),
 				ClipsDescendants = true,
-				Parent = page,
+				Parent = parentCol,
 			}, {
-				corner(8),
+				corner(7),
 				stroke(Theme.Stroke, 1, 0),
 			})
 
@@ -1893,19 +1938,19 @@ function Library:CreateWindow(options)
 			create("TextLabel", {
 				Text = itemName,
 				Font = Enum.Font.GothamMedium,
-				TextSize = 13,
+				TextSize = 12,
 				TextColor3 = Theme.Text,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(12, 0),
-				Size = UDim2.new(0.42, -12, 1, 0),
+				Position = UDim2.fromOffset(10, 0),
+				Size = UDim2.new(0.45, -10, 1, 0),
 				Parent = topRow,
 			})
 
 			local swatchRow = create("Frame", {
 				BackgroundTransparency = 1,
-				Position = UDim2.new(0.42, 0, 0.5, -8),
-				Size = UDim2.new(0.42, -6, 0, 16),
+				Position = UDim2.new(0.45, 0, 0.5, -7),
+				Size = UDim2.new(0.55, -52, 0, 14),
 				ClipsDescendants = true,
 				Parent = topRow,
 			}, {
@@ -1913,44 +1958,40 @@ function Library:CreateWindow(options)
 					FillDirection = Enum.FillDirection.Horizontal,
 					HorizontalAlignment = Enum.HorizontalAlignment.Right,
 					VerticalAlignment = Enum.VerticalAlignment.Center,
-					Padding = UDim.new(0, 5),
+					Padding = UDim.new(0, 4),
 				}),
 			})
 
 			local previewBtn = create("TextButton", {
 				Text = "",
 				BackgroundColor3 = currentColor,
-				Size = UDim2.fromOffset(36, 22),
-				Position = UDim2.new(1, -48, 0.5, -11),
+				Size = UDim2.fromOffset(32, 20),
+				Position = UDim2.new(1, -42, 0.5, -10),
 				AutoButtonColor = false,
 				Parent = topRow,
 			}, {
-				corner(6),
+				corner(5),
 				stroke(Theme.Text, 1, 0.35),
 			})
 
-			addTouchAnimation(previewBtn, 0.92, nil, nil)
-
 			local pickerBody = create("Frame", {
-				BackgroundColor3 = Theme.Sidebar,
-				BackgroundTransparency = 0,
-				Position = UDim2.fromOffset(10, collapsedHeight + 2),
-				Size = UDim2.new(1, -20, 0, expandedHeight - collapsedHeight - 12),
+				BackgroundColor3 = Theme.Background,
+				Position = UDim2.fromOffset(8, collapsedHeight + 2),
+				Size = UDim2.new(1, -16, 0, expandedHeight - collapsedHeight - 10),
 				Parent = card,
 			}, {
-				corner(8),
+				corner(6),
 				stroke(Theme.Stroke, 1, 0.2),
 			})
 
 			local svBox = create("Frame", {
 				Name = "SVBox",
 				BackgroundColor3 = Color3.fromHSV(h, 1, 1),
-				Position = UDim2.fromOffset(10, 10),
-				Size = UDim2.new(1, -20, 0, 92),
+				Position = UDim2.fromOffset(8, 8),
+				Size = UDim2.new(1, -16, 0, 88),
 				Parent = pickerBody,
 			}, {
-				corner(6),
-				stroke(Theme.Stroke, 1, 0.2),
+				corner(5),
 			})
 
 			create("Frame", {
@@ -1960,7 +2001,7 @@ function Library:CreateWindow(options)
 				ZIndex = 2,
 				Parent = svBox,
 			}, {
-				corner(6),
+				corner(5),
 				create("UIGradient", {
 					Transparency = NumberSequence.new({
 						NumberSequenceKeypoint.new(0, 0),
@@ -1976,7 +2017,7 @@ function Library:CreateWindow(options)
 				ZIndex = 3,
 				Parent = svBox,
 			}, {
-				corner(6),
+				corner(5),
 				create("UIGradient", {
 					Rotation = 90,
 					Transparency = NumberSequence.new({
@@ -1987,7 +2028,7 @@ function Library:CreateWindow(options)
 			})
 
 			local svCursor = create("Frame", {
-				Size = UDim2.fromOffset(12, 12),
+				Size = UDim2.fromOffset(11, 11),
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromScale(s, 1 - v),
 				BackgroundColor3 = Color3.new(1, 1, 1),
@@ -2000,8 +2041,8 @@ function Library:CreateWindow(options)
 
 			local hueBar = create("Frame", {
 				Name = "HueBar",
-				Position = UDim2.fromOffset(10, 110),
-				Size = UDim2.new(1, -114, 0, 12),
+				Position = UDim2.fromOffset(8, 104),
+				Size = UDim2.new(1, -98, 0, 11),
 				BorderSizePixel = 0,
 				Parent = pickerBody,
 			}, {
@@ -2020,7 +2061,7 @@ function Library:CreateWindow(options)
 			})
 
 			local hueKnob = create("Frame", {
-				Size = UDim2.fromOffset(12, 14),
+				Size = UDim2.fromOffset(11, 13),
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.new(h, 0, 0.5, 0),
 				BackgroundColor3 = Theme.Text,
@@ -2033,19 +2074,18 @@ function Library:CreateWindow(options)
 
 			local hexFrame = create("Frame", {
 				BackgroundColor3 = Theme.Card,
-				BackgroundTransparency = 0,
-				Position = UDim2.new(1, -96, 0, 105),
-				Size = UDim2.fromOffset(86, 22),
+				Position = UDim2.new(1, -84, 0, 99),
+				Size = UDim2.fromOffset(76, 20),
 				Parent = pickerBody,
 			}, {
-				corner(6),
+				corner(5),
 				stroke(Theme.Stroke, 1, 0),
 			})
 
 			local hexBox = create("TextBox", {
 				Text = colorToHex(currentColor),
 				Font = Enum.Font.GothamBold,
-				TextSize = 11,
+				TextSize = 10,
 				TextColor3 = Theme.Text,
 				BackgroundTransparency = 1,
 				ClearTextOnFocus = false,
@@ -2075,12 +2115,11 @@ function Library:CreateWindow(options)
 					local dot = create("TextButton", {
 						Text = "",
 						BackgroundColor3 = presetCol,
-						Size = UDim2.fromOffset(14, 14),
+						Size = UDim2.fromOffset(12, 12),
 						AutoButtonColor = false,
 						Parent = swatchRow,
 					}, {
 						corner("round"),
-						stroke(Theme.Text, 1, 0.5),
 					})
 
 					dot.MouseButton1Click:Connect(function()
@@ -2094,10 +2133,8 @@ function Library:CreateWindow(options)
 			local activeSVInput = nil
 
 			local function updateSV(pos)
-				local relX = math.clamp((pos.X - svBox.AbsolutePosition.X) / math.max(svBox.AbsoluteSize.X, 1), 0, 1)
-				local relY = math.clamp((pos.Y - svBox.AbsolutePosition.Y) / math.max(svBox.AbsoluteSize.Y, 1), 0, 1)
-				s = relX
-				v = 1 - relY
+				s = math.clamp((pos.X - svBox.AbsolutePosition.X) / math.max(svBox.AbsoluteSize.X, 1), 0, 1)
+				v = 1 - math.clamp((pos.Y - svBox.AbsolutePosition.Y) / math.max(svBox.AbsoluteSize.Y, 1), 0, 1)
 				syncColorVisuals(true)
 			end
 
@@ -2113,8 +2150,7 @@ function Library:CreateWindow(options)
 			local activeHueInput = nil
 
 			local function updateHue(posX)
-				local relX = math.clamp((posX - hueBar.AbsolutePosition.X) / math.max(hueBar.AbsoluteSize.X, 1), 0, 1)
-				h = relX
+				h = math.clamp((posX - hueBar.AbsolutePosition.X) / math.max(hueBar.AbsoluteSize.X, 1), 0, 1)
 				syncColorVisuals(true)
 			end
 
@@ -2171,11 +2207,9 @@ function Library:CreateWindow(options)
 				end
 			end
 
-			if cfg.SyncReset ~= false then
-				table.insert(window._syncCallbacks, function(resetAccent)
-					setColorInternal(resetAccent, false)
-				end)
-			end
+			table.insert(window._syncCallbacks, function(resetAccent)
+				setColorInternal(resetAccent, false)
+			end)
 
 			syncColorVisuals(false)
 			registerItem(card, itemName)
@@ -2194,6 +2228,7 @@ function Library:CreateWindow(options)
 			cfg = cfg or {}
 			return tabObj:AddButton({
 				Name = cfg.Name or "Reset",
+				Side = cfg.Side or "Right",
 				ActionText = cfg.ActionText or "Reset",
 				Callback = function()
 					window:ResetAccent()
@@ -2216,1473 +2251,36 @@ function Library:CreateWindow(options)
 	return window
 end
 
--- ======================== SETTINGS ========================
-local S = {
-    -- Aimbot
-    Aimbot          = false,
-    SilentAim       = false,
-    AlwaysOn        = false,
-    AimKey          = Enum.UserInputType.MouseButton2,
-    FOV             = 145,
-    Smoothness      = 0.10,
-    AimPart         = "Head",
-    TeamCheck       = true,
-    WallCheck       = true,
-    Prediction      = true,
-    PredMult        = 0.09,
-    Sticky          = true,
-    ShowFOV         = true,
-    FOVColor        = Color3.fromRGB(0, 220, 255),
-    AimMethod       = "Camera",
-
-    -- Triggerbot
-    Triggerbot      = false,
-    TriggerDelay    = 0.03,
-    TriggerFOV      = 32,
-    TriggerChance   = 100,
-
-    -- Combat
-    KnifeAura       = false,
-    KnifeRange      = 14,
-    KnifeDelay      = 0.11,
-    HitboxExpand    = false,
-    HitboxSize      = 5.5,
-    NoRecoil        = true,
-    NoSpread        = true,
-    RapidFire       = false,
-
-    -- ESP
-    ESP             = true,
-    Box             = true,
-    BoxStyle        = "Full",
-    Tracer          = true,
-    TracerOrigin    = "Bottom",
-    Name            = true,
-    Distance        = true,
-    HealthBar       = true,
-    HealthText      = true,
-    Skeleton        = true,
-    Chams           = false,
-    ESPTeamCheck    = true,
-    MaxDist         = 2500,
-    BoxColor        = Color3.fromRGB(0, 220, 255),
-    BoxFill         = false,
-    TracerColor     = Color3.fromRGB(0, 200, 255),
-    NameColor       = Color3.fromRGB(255, 255, 255),
-    SkelColor       = Color3.fromRGB(0, 230, 255),
-    ChamsColor      = Color3.fromRGB(0, 180, 255),
-    VisibleColor    = Color3.fromRGB(80, 255, 140),
-    HiddenColor     = Color3.fromRGB(255, 70, 90),
-
-    -- Bullet tracers
-    BulletTracer    = true,
-    BulletColor     = Color3.fromRGB(0, 255, 220),
-    BulletThick     = 2,
-    BulletLife      = 1.2,
-    BulletMaxDist   = 1500,
-
-    -- Feedback
-    HitMarker       = true,
-    KillFlash       = true,
-
-    -- Movement
-    Speed           = false,
-    WalkSpeed       = 28,
-    InfJump         = false,
-    Noclip          = false,
-    Fly             = false,
-    FlySpeed        = 48,
-
-    -- World
-    FullBright      = false,
-    NoFog           = false,
-    FPSBoost        = false,
-
-    -- System
-    AutoReattach    = true,
-}
-
--- ======================== STATE ========================
-local HoldingAim     = false
-local HoldingFire    = false
-local currentTarget  = nil
-local lastTrigger    = 0
-local lastKnife      = 0
-local espCache       = {}
-local bulletLines    = {}
-local lastShotTime   = 0
-local chamsCache     = {}
-local originalSizes  = {}
-local flyBV, flyBG
-
-local FOVCircle = Drawing.new("Circle")
-FOVCircle.Visible      = false
-FOVCircle.Thickness    = 1.4
-FOVCircle.Filled       = false
-FOVCircle.NumSides     = 72
-FOVCircle.Transparency = 0.85
-FOVCircle.Color        = S.FOVColor
-FOVCircle.Radius       = S.FOV
-
--- Hit marker
-local HitX1 = Drawing.new("Line")
-local HitX2 = Drawing.new("Line")
-for _, h in ipairs({HitX1, HitX2}) do
-    h.Thickness = 2.2
-    h.Color = Color3.fromRGB(255, 255, 255)
-    h.Visible = false
-    h.Transparency = 1
-end
-
--- ======================== HELPERS ========================
-local function getChar()
-    return LocalPlayer.Character
-end
-
-local function getHum()
-    local c = getChar()
-    return c and c:FindFirstChildOfClass("Humanoid")
-end
-
-local function getHRP()
-    local c = getChar()
-    return c and c:FindFirstChild("HumanoidRootPart")
-end
-
-local function isAlive(plr)
-    local c = plr.Character
-    if not c then return false end
-    local h = c:FindFirstChildOfClass("Humanoid")
-    return h and h.Health > 0
-end
-
-local function isEnemy(plr)
-    if plr == LocalPlayer then return false end
-    if not isAlive(plr) then return false end
-    if S.TeamCheck or S.ESPTeamCheck then
-        if LocalPlayer.Team and plr.Team and LocalPlayer.Team == plr.Team then
-            return false
-        end
-    end
-    return true
-end
-
-local function hasLineOfSight(fromPos, toPart)
-    if not S.WallCheck then return true end
-    local params = RaycastParams.new()
-    params.FilterType = Enum.RaycastFilterType.Exclude
-    params.FilterDescendantsInstances = {LocalPlayer.Character, toPart.Parent}
-    params.IgnoreWater = true
-    local result = Workspace:Raycast(fromPos, (toPart.Position - fromPos), params)
-    return result == nil or result.Instance:IsDescendantOf(toPart.Parent)
-end
-
-local function getPredictedPos(part)
-    if not S.Prediction or not part then return part.Position end
-    local vel = part.AssemblyLinearVelocity or Vector3.zero
-    return part.Position + vel * S.PredMult
-end
-
-local function getClosestTarget(maxFOV)
-    local closest, closestDist = nil, maxFOV or S.FOV
-    local mousePos = UserInputService:GetMouseLocation()
-
-    -- sticky
-    if S.Sticky and currentTarget then
-        local part = currentTarget
-        local char = part and part.Parent
-        local plr = char and Players:GetPlayerFromCharacter(char)
-        if plr and isEnemy(plr) then
-            local pos = getPredictedPos(part)
-            local screen, onScreen = Camera:WorldToViewportPoint(pos)
-            if onScreen then
-                local dist = (Vector2.new(screen.X, screen.Y) - mousePos).Magnitude
-                if dist < (maxFOV or S.FOV) * 1.35 and hasLineOfSight(Camera.CFrame.Position, part) then
-                    return part
-                end
-            end
-        end
-        currentTarget = nil
-    end
-
-    for _, plr in ipairs(Players:GetPlayers()) do
-        if isEnemy(plr) then
-            local char = plr.Character
-            local part = char and (char:FindFirstChild(S.AimPart) or char:FindFirstChild("HumanoidRootPart"))
-            if part then
-                local pos = getPredictedPos(part)
-                local screen, onScreen = Camera:WorldToViewportPoint(pos)
-                if onScreen then
-                    local dist = (Vector2.new(screen.X, screen.Y) - mousePos).Magnitude
-                    if dist < closestDist and hasLineOfSight(Camera.CFrame.Position, part) then
-                        closestDist = dist
-                        closest = part
-                    end
-                end
-            end
-        end
-    end
-    currentTarget = closest
-    return closest
-end
-
-local function getClosestInRange(range)
-    local closest, closestDist = nil, range
-    local hrp = getHRP()
-    if not hrp then return nil end
-    for _, plr in ipairs(Players:GetPlayers()) do
-        if isEnemy(plr) then
-            local char = plr.Character
-            local targetHRP = char and char:FindFirstChild("HumanoidRootPart")
-            if targetHRP then
-                local dist = (targetHRP.Position - hrp.Position).Magnitude
-                if dist < closestDist then
-                    closestDist = dist
-                    closest = char
-                end
-            end
-        end
-    end
-    return closest
-end
-
-local function worldToScreen(pos)
-    local v, on = Camera:WorldToViewportPoint(pos)
-    return Vector2.new(v.X, v.Y), on, v.Z
-end
-
--- ======================== UI ========================
-local Window = Library:CreateWindow({
-    Title = "Kerr Hub",
-    Subtitle = "ELITE CHEATS • Murder Duels",
-    ToggleKey = Enum.KeyCode.RightShift,
-    ToggleLogoUrl = CUSTOM_TOGGLE_LOGO_URL,
-    Size = UDim2.fromOffset(720, 460),
-    MaxSize = Vector2.new(1280, 860),
-})
-
-local AimTab      = Window:CreateTab("Aimbot")
-local CombatTab   = Window:CreateTab("Combat")
-local ESPTab      = Window:CreateTab("ESP")
-local MoveTab     = Window:CreateTab("Movement")
-local WorldTab    = Window:CreateTab("World")
-local CustomTab   = Window:CreateTab("Customize")
-local MiscTab     = Window:CreateTab("Misc")
-local InfoTab     = Window:CreateTab("Info")
-
--- ---------- AIMBOT ----------
-AimTab:AddSection("Core Aim")
-
-AimTab:AddToggle({
-    Name = "Aimbot",
-    Default = S.Aimbot,
-    Callback = function(v) S.Aimbot = v end
-})
-
-AimTab:AddToggle({
-    Name = "Silent Aim (Soft)",
-    Default = S.SilentAim,
-    Callback = function(v) S.SilentAim = v end
-})
-
-AimTab:AddToggle({
-    Name = "Always On (no key)",
-    Default = S.AlwaysOn,
-    Callback = function(v) S.AlwaysOn = v end
-})
-
-AimTab:AddToggle({
-    Name = "Sticky Target",
-    Default = S.Sticky,
-    Callback = function(v) S.Sticky = v end
-})
-
-AimTab:AddToggle({
-    Name = "Team Check",
-    Default = S.TeamCheck,
-    Callback = function(v) S.TeamCheck = v end
-})
-
-AimTab:AddToggle({
-    Name = "Wall Check",
-    Default = S.WallCheck,
-    Callback = function(v) S.WallCheck = v end
-})
-
-AimTab:AddToggle({
-    Name = "Prediction",
-    Default = S.Prediction,
-    Callback = function(v) S.Prediction = v end
-})
-
-AimTab:AddToggle({
-    Name = "Show FOV Circle",
-    Default = S.ShowFOV,
-    Callback = function(v)
-        S.ShowFOV = v
-        FOVCircle.Visible = v and (S.Aimbot or S.SilentAim)
-    end
-})
-
-AimTab:AddDropdown({
-    Name = "Aim Part",
-    Options = {"Head", "HumanoidRootPart", "UpperTorso", "LowerTorso"},
-    Default = S.AimPart,
-    Callback = function(opt)
-        S.AimPart = type(opt) == "table" and opt[1] or opt
-    end
-})
-
-AimTab:AddDropdown({
-    Name = "Aim Method",
-    Options = {"Camera", "Mouse"},
-    Default = S.AimMethod,
-    Callback = function(opt)
-        S.AimMethod = type(opt) == "table" and opt[1] or opt
-    end
-})
-
-AimTab:AddSlider({
-    Name = "FOV Radius",
-    Min = 40,
-    Max = 400,
-    Decimals = 0,
-    Default = S.FOV,
-    Callback = function(v)
-        if type(v) == "number" then
-            S.FOV = v
-            FOVCircle.Radius = v
-        end
-    end
-})
-
-AimTab:AddSlider({
-    Name = "Smoothness (lower = smoother)",
-    Min = 0.02,
-    Max = 0.35,
-    Decimals = 2,
-    Default = S.Smoothness,
-    Callback = function(v)
-        if type(v) == "number" then
-            S.Smoothness = v
-        end
-    end
-})
-
-AimTab:AddSlider({
-    Name = "Prediction Multiplier",
-    Min = 0.02,
-    Max = 0.25,
-    Decimals = 2,
-    Default = S.PredMult,
-    Callback = function(v)
-        if type(v) == "number" then
-            S.PredMult = v
-        end
-    end
-})
-
-AimTab:AddSection("Triggerbot")
-
-AimTab:AddToggle({
-    Name = "Triggerbot",
-    Default = S.Triggerbot,
-    Callback = function(v) S.Triggerbot = v end
-})
-
-AimTab:AddSlider({
-    Name = "Trigger Delay (s)",
-    Min = 0,
-    Max = 0.15,
-    Decimals = 3,
-    Default = S.TriggerDelay,
-    Callback = function(v)
-        if type(v) == "number" then
-            S.TriggerDelay = v
-        end
-    end
-})
-
-AimTab:AddSlider({
-    Name = "Trigger FOV",
-    Min = 10,
-    Max = 80,
-    Decimals = 0,
-    Default = S.TriggerFOV,
-    Callback = function(v)
-        if type(v) == "number" then
-            S.TriggerFOV = v
-        end
-    end
-})
-
-AimTab:AddSlider({
-    Name = "Trigger Chance %",
-    Min = 10,
-    Max = 100,
-    Decimals = 0,
-    Suffix = "%",
-    Default = S.TriggerChance,
-    Callback = function(v)
-        if type(v) == "number" then
-            S.TriggerChance = v
-        end
-    end
-})
-
--- ---------- COMBAT ----------
-CombatTab:AddSection("Knife / Melee")
-
-CombatTab:AddToggle({
-    Name = "Knife Aura",
-    Default = S.KnifeAura,
-    Callback = function(v) S.KnifeAura = v end
-})
-
-CombatTab:AddSlider({
-    Name = "Aura Range",
-    Min = 6,
-    Max = 25,
-    Decimals = 1,
-    Default = S.KnifeRange,
-    Callback = function(v)
-        if type(v) == "number" then
-            S.KnifeRange = v
-        end
-    end
-})
-
-CombatTab:AddSlider({
-    Name = "Aura Delay",
-    Min = 0.05,
-    Max = 0.3,
-    Decimals = 2,
-    Default = S.KnifeDelay,
-    Callback = function(v)
-        if type(v) == "number" then
-            S.KnifeDelay = v
-        end
-    end
-})
-
-CombatTab:AddSection("Hitbox & Weapon")
-
-CombatTab:AddToggle({
-    Name = "Hitbox Expander",
-    Default = S.HitboxExpand,
-    Callback = function(v) S.HitboxExpand = v end
-})
-
-CombatTab:AddSlider({
-    Name = "Hitbox Size",
-    Min = 2,
-    Max = 12,
-    Decimals = 1,
-    Default = S.HitboxSize,
-    Callback = function(v)
-        if type(v) == "number" then
-            S.HitboxSize = v
-        end
-    end
-})
-
-CombatTab:AddToggle({
-    Name = "No Recoil",
-    Default = S.NoRecoil,
-    Callback = function(v) S.NoRecoil = v end
-})
-
-CombatTab:AddToggle({
-    Name = "No Spread",
-    Default = S.NoSpread,
-    Callback = function(v) S.NoSpread = v end
-})
-
-CombatTab:AddToggle({
-    Name = "Rapid Fire Assist",
-    Default = S.RapidFire,
-    Callback = function(v) S.RapidFire = v end
-})
-
--- ---------- ESP ----------
-ESPTab:AddSection("Master")
-
-ESPTab:AddToggle({
-    Name = "ESP Enabled",
-    Default = S.ESP,
-    Callback = function(v) S.ESP = v end
-})
-
-ESPTab:AddToggle({
-    Name = "Team Check (ESP)",
-    Default = S.ESPTeamCheck,
-    Callback = function(v) S.ESPTeamCheck = v end
-})
-
-ESPTab:AddSection("Elements")
-
-ESPTab:AddToggle({
-    Name = "Box",
-    Default = S.Box,
-    Callback = function(v) S.Box = v end
-})
-
-ESPTab:AddDropdown({
-    Name = "Box Style",
-    Options = {"Full", "Corner"},
-    Default = S.BoxStyle,
-    Callback = function(opt)
-        S.BoxStyle = type(opt) == "table" and opt[1] or opt
-    end
-})
-
-ESPTab:AddToggle({
-    Name = "Tracers",
-    Default = S.Tracer,
-    Callback = function(v) S.Tracer = v end
-})
-
-ESPTab:AddDropdown({
-    Name = "Tracer Origin",
-    Options = {"Bottom", "Center", "Mouse"},
-    Default = S.TracerOrigin,
-    Callback = function(opt)
-        S.TracerOrigin = type(opt) == "table" and opt[1] or opt
-    end
-})
-
-ESPTab:AddToggle({
-    Name = "Name",
-    Default = S.Name,
-    Callback = function(v) S.Name = v end
-})
-
-ESPTab:AddToggle({
-    Name = "Distance",
-    Default = S.Distance,
-    Callback = function(v) S.Distance = v end
-})
-
-ESPTab:AddToggle({
-    Name = "Health Bar",
-    Default = S.HealthBar,
-    Callback = function(v) S.HealthBar = v end
-})
-
-ESPTab:AddToggle({
-    Name = "Health Text",
-    Default = S.HealthText,
-    Callback = function(v) S.HealthText = v end
-})
-
-ESPTab:AddToggle({
-    Name = "Skeleton",
-    Default = S.Skeleton,
-    Callback = function(v) S.Skeleton = v end
-})
-
-ESPTab:AddToggle({
-    Name = "Chams",
-    Default = S.Chams,
-    Callback = function(v) S.Chams = v end
-})
-
-ESPTab:AddSlider({
-    Name = "Max Distance",
-    Min = 200,
-    Max = 5000,
-    Decimals = 0,
-    Default = S.MaxDist,
-    Callback = function(v)
-        if type(v) == "number" then
-            S.MaxDist = v
-        end
-    end
-})
-
-ESPTab:AddSection("Colors")
-
-ESPTab:AddColorPicker({
-    Name = "Box Color",
-    Default = S.BoxColor,
-    ApplyToTheme = false,
-    SyncReset = false,
-    Callback = function(c) S.BoxColor = c end
-})
-
-ESPTab:AddColorPicker({
-    Name = "Tracer Color",
-    Default = S.TracerColor,
-    ApplyToTheme = false,
-    SyncReset = false,
-    Callback = function(c) S.TracerColor = c end
-})
-
-ESPTab:AddColorPicker({
-    Name = "Name Color",
-    Default = S.NameColor,
-    ApplyToTheme = false,
-    SyncReset = false,
-    Callback = function(c) S.NameColor = c end
-})
-
--- ---------- MOVEMENT ----------
-MoveTab:AddSection("Speed & Jump")
-
-MoveTab:AddToggle({
-    Name = "Speed Hack",
-    Default = S.Speed,
-    Callback = function(v) S.Speed = v end
-})
-
-MoveTab:AddSlider({
-    Name = "WalkSpeed",
-    Min = 16,
-    Max = 80,
-    Decimals = 0,
-    Default = S.WalkSpeed,
-    Callback = function(v)
-        if type(v) == "number" then
-            S.WalkSpeed = v
-        end
-    end
-})
-
-MoveTab:AddToggle({
-    Name = "Infinite Jump",
-    Default = S.InfJump,
-    Callback = function(v) S.InfJump = v end
-})
-
-MoveTab:AddSection("Fly / Noclip")
-
-MoveTab:AddToggle({
-    Name = "Fly",
-    Default = S.Fly,
-    Callback = function(v)
-        S.Fly = v
-        if not v then
-            if flyBV then flyBV:Destroy() flyBV = nil end
-            if flyBG then flyBG:Destroy() flyBG = nil end
-        end
-    end
-})
-
-MoveTab:AddSlider({
-    Name = "Fly Speed",
-    Min = 20,
-    Max = 120,
-    Decimals = 0,
-    Default = S.FlySpeed,
-    Callback = function(v)
-        if type(v) == "number" then
-            S.FlySpeed = v
-        end
-    end
-})
-
-MoveTab:AddToggle({
-    Name = "Noclip",
-    Default = S.Noclip,
-    Callback = function(v) S.Noclip = v end
-})
-
--- ---------- WORLD ----------
-WorldTab:AddSection("Visuals")
-
-WorldTab:AddToggle({
-    Name = "Fullbright",
-    Default = S.FullBright,
-    Callback = function(v)
-        S.FullBright = v
-        if v then
-            Lighting.Brightness = 2
-            Lighting.ClockTime = 14
-            Lighting.FogEnd = 100000
-            Lighting.GlobalShadows = false
-            Lighting.OutdoorAmbient = Color3.fromRGB(180, 180, 180)
-        else
-            Lighting.Brightness = 1
-            Lighting.GlobalShadows = true
-        end
-    end
-})
-
-WorldTab:AddToggle({
-    Name = "No Fog",
-    Default = S.NoFog,
-    Callback = function(v)
-        S.NoFog = v
-        if v then
-            Lighting.FogEnd = 100000
-            Lighting.FogStart = 0
-        end
-    end
-})
-
-WorldTab:AddToggle({
-    Name = "FPS Boost",
-    Default = S.FPSBoost,
-    Callback = function(v)
-        S.FPSBoost = v
-        if v then
-            settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
-            for _, obj in ipairs(Workspace:GetDescendants()) do
-                if obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Smoke") or obj:IsA("Fire") then
-                    obj.Enabled = false
-                end
-            end
-        end
-    end
-})
-
-WorldTab:AddSection("Bullet Tracers")
-
-WorldTab:AddToggle({
-    Name = "Bullet Tracers",
-    Default = S.BulletTracer,
-    Callback = function(v) S.BulletTracer = v end
-})
-
-WorldTab:AddColorPicker({
-    Name = "Tracer Color",
-    Default = S.BulletColor,
-    ApplyToTheme = false,
-    SyncReset = false,
-    Callback = function(c) S.BulletColor = c end
-})
-
-WorldTab:AddSection("Hit Feedback")
-
-WorldTab:AddToggle({
-    Name = "Hit Marker",
-    Default = S.HitMarker,
-    Callback = function(v) S.HitMarker = v end
-})
-
-WorldTab:AddToggle({
-    Name = "Kill Flash",
-    Default = S.KillFlash,
-    Callback = function(v) S.KillFlash = v end
-})
-
--- ---------- MISC ----------
-MiscTab:AddSection("System")
-
-MiscTab:AddToggle({
-    Name = "Auto Re-attach",
-    Default = S.AutoReattach,
-    Callback = function(v) S.AutoReattach = v end
-})
-
-MiscTab:AddButton({
-    Name = "Unload Script",
-    ActionText = "Unload",
-    Callback = function()
-        for _, cache in pairs(espCache) do
-            for _, d in pairs(cache) do
-                if typeof(d) == "Instance" and d.Destroy then
-                    pcall(function() d:Destroy() end)
-                elseif type(d) == "table" then
-                    for _, line in pairs(d) do
-                        if line and line.Remove then pcall(function() line:Remove() end) end
-                    end
-                elseif d and d.Remove then
-                    pcall(function() d:Remove() end)
-                end
-            end
-        end
-        FOVCircle:Remove()
-        HitX1:Remove()
-        HitX2:Remove()
-        Window:Destroy()
-    end
-})
-
--- ---------- CUSTOMIZE UI COLORS ----------
-CustomTab:AddSection("UI Accent & Reset")
-
-CustomTab:AddColorPicker({
-    Name = "UI Accent Color",
-    Default = Theme.Accent,
-    ApplyToTheme = true,
-    Callback = function(color, hex)
-        Window:Notify({
-            Title = "Accent Updated",
-            Message = "Color set to " .. hex,
-            Duration = 2,
-            Accent = color,
-        })
-    end
-})
-
-CustomTab:AddResetButton({
-    Name = "Reset UI Accent",
-    Callback = function()
-        print("Reset default accent.")
-    end
-})
-
-CustomTab:AddSection("ESP Colors")
-
-local boxPicker = CustomTab:AddColorPicker({
-    Name = "Box Color",
-    Default = S.BoxColor,
-    ApplyToTheme = false,
-    SyncReset = false,
-    Callback = function(c) S.BoxColor = c end
-})
-
-local tracerPicker = CustomTab:AddColorPicker({
-    Name = "Tracer Color",
-    Default = S.TracerColor,
-    ApplyToTheme = false,
-    SyncReset = false,
-    Callback = function(c) S.TracerColor = c end
-})
-
-local namePicker = CustomTab:AddColorPicker({
-    Name = "Name Color",
-    Default = S.NameColor,
-    ApplyToTheme = false,
-    SyncReset = false,
-    Callback = function(c) S.NameColor = c end
-})
-
-local skelPicker = CustomTab:AddColorPicker({
-    Name = "Skeleton Color",
-    Default = S.SkelColor,
-    ApplyToTheme = false,
-    SyncReset = false,
-    Callback = function(c) S.SkelColor = c end
-})
-
-local chamsPicker = CustomTab:AddColorPicker({
-    Name = "Chams Color",
-    Default = S.ChamsColor,
-    ApplyToTheme = false,
-    SyncReset = false,
-    Callback = function(c) S.ChamsColor = c end
-})
-
-CustomTab:AddSection("Aim / Feedback")
-
-local fovPicker = CustomTab:AddColorPicker({
-    Name = "FOV Circle Color",
-    Default = S.FOVColor,
-    ApplyToTheme = false,
-    SyncReset = false,
-    Callback = function(c)
-        S.FOVColor = c
-        FOVCircle.Color = c
-    end
-})
-
-local bulletPicker = CustomTab:AddColorPicker({
-    Name = "Bullet Tracer Color",
-    Default = S.BulletColor,
-    ApplyToTheme = false,
-    SyncReset = false,
-    Callback = function(c) S.BulletColor = c end
-})
-
-CustomTab:AddColorPicker({
-    Name = "Visible Color",
-    Default = S.VisibleColor,
-    ApplyToTheme = false,
-    SyncReset = false,
-    Callback = function(c) S.VisibleColor = c end
-})
-
-CustomTab:AddColorPicker({
-    Name = "Hidden Color",
-    Default = S.HiddenColor,
-    ApplyToTheme = false,
-    SyncReset = false,
-    Callback = function(c) S.HiddenColor = c end
-})
-
-CustomTab:AddSection("Presets")
-
-local function applyPalettePreset(presetName, cols)
-    S.BoxColor = cols.Box
-    S.TracerColor = cols.Tracer
-    S.NameColor = cols.Name
-    S.SkelColor = cols.Skel
-    S.ChamsColor = cols.Chams
-    S.FOVColor = cols.FOV
-    S.BulletColor = cols.Bullet
-    FOVCircle.Color = S.FOVColor
-
-    boxPicker:Set(cols.Box, false)
-    tracerPicker:Set(cols.Tracer, false)
-    namePicker:Set(cols.Name, false)
-    skelPicker:Set(cols.Skel, false)
-    chamsPicker:Set(cols.Chams, false)
-    fovPicker:Set(cols.FOV, false)
-    bulletPicker:Set(cols.Bullet, false)
-
-    Window:Notify({
-        Title = "ELITE",
-        Message = presetName .. " preset applied",
-        Duration = 2,
-        Accent = cols.FOV,
-    })
-end
-
-CustomTab:AddButton({
-    Name = "Cyan (Default)",
-    ActionText = "Apply",
-    Callback = function()
-        applyPalettePreset("Cyan", {
-            Box = Color3.fromRGB(0, 220, 255),
-            Tracer = Color3.fromRGB(0, 200, 255),
-            Name = Color3.fromRGB(255, 255, 255),
-            Skel = Color3.fromRGB(0, 230, 255),
-            Chams = Color3.fromRGB(0, 180, 255),
-            FOV = Color3.fromRGB(0, 220, 255),
-            Bullet = Color3.fromRGB(0, 255, 220),
-        })
-    end
-})
-
-CustomTab:AddButton({
-    Name = "Red Rage",
-    ActionText = "Apply",
-    Callback = function()
-        applyPalettePreset("Red Rage", {
-            Box = Color3.fromRGB(255, 50, 60),
-            Tracer = Color3.fromRGB(255, 80, 90),
-            Name = Color3.fromRGB(255, 245, 245),
-            Skel = Color3.fromRGB(255, 110, 120),
-            Chams = Color3.fromRGB(255, 40, 50),
-            FOV = Color3.fromRGB(255, 55, 70),
-            Bullet = Color3.fromRGB(255, 90, 100),
-        })
-    end
-})
-
-CustomTab:AddButton({
-    Name = "Purple Elite",
-    ActionText = "Apply",
-    Callback = function()
-        applyPalettePreset("Purple Elite", {
-            Box = Color3.fromRGB(180, 80, 255),
-            Tracer = Color3.fromRGB(200, 100, 255),
-            Name = Color3.fromRGB(255, 255, 255),
-            Skel = Color3.fromRGB(190, 100, 255),
-            Chams = Color3.fromRGB(160, 60, 255),
-            FOV = Color3.fromRGB(180, 80, 255),
-            Bullet = Color3.fromRGB(210, 120, 255),
-        })
-    end
-})
-
-CustomTab:AddButton({
-    Name = "Green Stealth",
-    ActionText = "Apply",
-    Callback = function()
-        applyPalettePreset("Green Stealth", {
-            Box = Color3.fromRGB(50, 255, 120),
-            Tracer = Color3.fromRGB(80, 255, 140),
-            Name = Color3.fromRGB(220, 255, 230),
-            Skel = Color3.fromRGB(60, 255, 130),
-            Chams = Color3.fromRGB(40, 220, 100),
-            FOV = Color3.fromRGB(50, 255, 120),
-            Bullet = Color3.fromRGB(80, 255, 160),
-        })
-    end
-})
-
--- ---------- INFO ----------
-InfoTab:AddSection("ELITE CHEATS • Murder Duels")
-
-InfoTab:AddParagraph({
-    Title = "Build",
-    Content = "Kerr Hub UI • ELITE CHEATS • Murder Duels\nSticky aim • Full ESP suite\nWorks any UNC executor"
-})
-
-InfoTab:AddParagraph({
-    Title = "Discord",
-    Content = "https://discord.gg/JyHTa3M7h"
-})
-
-InfoTab:AddParagraph({
-    Title = "Credits",
-    Content = "ELITE CHEATS • For robloxscripts.net"
-})
-
--- ======================== ESP DRAW ========================
-local function clearESP(plr)
-    local cache = espCache[plr]
-    if not cache then return end
-    for k, v in pairs(cache) do
-        if k == "skel" and type(v) == "table" then
-            for _, line in pairs(v) do
-                if line and line.Remove then pcall(function() line:Remove() end) end
-            end
-        elseif v and v.Remove then
-            pcall(function() v:Remove() end)
-        end
-    end
-    espCache[plr] = nil
-end
-
-local function ensureESP(plr)
-    if espCache[plr] then return espCache[plr] end
-    local cache = {
-        box = Drawing.new("Square"),
-        boxOutline = Drawing.new("Square"),
-        tracer = Drawing.new("Line"),
-        name = Drawing.new("Text"),
-        dist = Drawing.new("Text"),
-        healthBar = Drawing.new("Square"),
-        healthBg = Drawing.new("Square"),
-        healthTxt = Drawing.new("Text"),
-        skel = {},
-    }
-    for i = 1, 14 do
-        cache.skel[i] = Drawing.new("Line")
-        cache.skel[i].Thickness = 1.4
-        cache.skel[i].Color = S.SkelColor
-        cache.skel[i].Visible = false
-        cache.skel[i].Transparency = 0.9
-    end
-
-    cache.box.Filled = false
-    cache.box.Thickness = 1.5
-    cache.box.Color = S.BoxColor
-    cache.box.Visible = false
-    cache.boxOutline.Filled = false
-    cache.boxOutline.Thickness = 3
-    cache.boxOutline.Color = Color3.new(0,0,0)
-    cache.boxOutline.Visible = false
-    cache.tracer.Thickness = 1.3
-    cache.tracer.Color = S.TracerColor
-    cache.tracer.Visible = false
-    cache.name.Size = 14
-    cache.name.Center = true
-    cache.name.Outline = true
-    cache.name.Color = S.NameColor
-    cache.name.Visible = false
-    cache.dist.Size = 12
-    cache.dist.Center = true
-    cache.dist.Outline = true
-    cache.dist.Color = Color3.fromRGB(200, 220, 255)
-    cache.dist.Visible = false
-    cache.healthBg.Filled = true
-    cache.healthBg.Color = Color3.fromRGB(20,20,20)
-    cache.healthBg.Visible = false
-    cache.healthBar.Filled = true
-    cache.healthBar.Visible = false
-    cache.healthTxt.Size = 11
-    cache.healthTxt.Center = true
-    cache.healthTxt.Outline = true
-    cache.healthTxt.Color = Color3.fromRGB(255,255,255)
-    cache.healthTxt.Visible = false
-
-    espCache[plr] = cache
-    return cache
-end
-
-local function updateESP()
-    if not S.ESP then
-        for plr in pairs(espCache) do clearESP(plr) end
-        return
-    end
-
-    local myHRP = getHRP()
-    local viewport = Camera.ViewportSize
-    local bottomCenter = Vector2.new(viewport.X / 2, viewport.Y)
-    local center = Vector2.new(viewport.X / 2, viewport.Y / 2)
-    local mousePos = UserInputService:GetMouseLocation()
-
-    for _, plr in ipairs(Players:GetPlayers()) do
-        if not isEnemy(plr) then
-            clearESP(plr)
-            continue
-        end
-
-        local char = plr.Character
-        local hrp = char and char:FindFirstChild("HumanoidRootPart")
-        local hum = char and char:FindFirstChildOfClass("Humanoid")
-        local head = char and char:FindFirstChild("Head")
-        if not (hrp and hum and head) then
-            clearESP(plr)
-            continue
-        end
-
-        local dist3d = myHRP and (hrp.Position - myHRP.Position).Magnitude or 9999
-        if dist3d > S.MaxDist then
-            clearESP(plr)
-            continue
-        end
-
-        local cache = ensureESP(plr)
-        local pos, onScreen, depth = worldToScreen(hrp.Position)
-        local headPos = worldToScreen(head.Position + Vector3.new(0, 0.4, 0))
-        local footPos = worldToScreen(hrp.Position - Vector3.new(0, 3, 0))
-
-        if not onScreen or depth < 0 then
-            for k, v in pairs(cache) do
-                if k == "skel" then
-                    for _, line in pairs(v) do line.Visible = false end
-                elseif v and v.Visible ~= nil then
-                    v.Visible = false
-                end
-            end
-            continue
-        end
-
-        local height = math.abs(headPos.Y - footPos.Y)
-        local width = height * 0.55
-        local boxPos = Vector2.new(pos.X - width / 2, headPos.Y)
-        local boxSize = Vector2.new(width, height)
-
-        -- Box
-        if S.Box then
-            cache.box.Position = boxPos
-            cache.box.Size = boxSize
-            cache.box.Color = S.BoxColor
-            cache.box.Visible = true
-            cache.boxOutline.Position = boxPos
-            cache.boxOutline.Size = boxSize
-            cache.boxOutline.Visible = true
-        else
-            cache.box.Visible = false
-            cache.boxOutline.Visible = false
-        end
-
-        -- Tracer
-        if S.Tracer then
-            local origin = bottomCenter
-            if S.TracerOrigin == "Center" then origin = center
-            elseif S.TracerOrigin == "Mouse" then origin = mousePos end
-            cache.tracer.From = origin
-            cache.tracer.To = Vector2.new(pos.X, footPos.Y)
-            cache.tracer.Color = S.TracerColor
-            cache.tracer.Visible = true
-        else
-            cache.tracer.Visible = false
-        end
-
-        -- Name
-        if S.Name then
-            cache.name.Text = plr.DisplayName or plr.Name
-            cache.name.Position = Vector2.new(pos.X, headPos.Y - 16)
-            cache.name.Color = S.NameColor
-            cache.name.Visible = true
-        else
-            cache.name.Visible = false
-        end
-
-        -- Distance
-        if S.Distance then
-            cache.dist.Text = string.format("[%d studs]", math.floor(dist3d))
-            cache.dist.Position = Vector2.new(pos.X, footPos.Y + 4)
-            cache.dist.Visible = true
-        else
-            cache.dist.Visible = false
-        end
-
-        -- Health
-        if S.HealthBar or S.HealthText then
-            local hp = math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1)
-            local barH = height * hp
-            local barX = boxPos.X - 5
-            if S.HealthBar then
-                cache.healthBg.Position = Vector2.new(barX, boxPos.Y)
-                cache.healthBg.Size = Vector2.new(3, height)
-                cache.healthBg.Visible = true
-                cache.healthBar.Position = Vector2.new(barX, boxPos.Y + height - barH)
-                cache.healthBar.Size = Vector2.new(3, barH)
-                cache.healthBar.Color = Color3.fromRGB(255 * (1 - hp), 255 * hp, 40)
-                cache.healthBar.Visible = true
-            else
-                cache.healthBg.Visible = false
-                cache.healthBar.Visible = false
-            end
-            if S.HealthText then
-                cache.healthTxt.Text = tostring(math.floor(hum.Health))
-                cache.healthTxt.Position = Vector2.new(barX - 10, boxPos.Y + height / 2)
-                cache.healthTxt.Visible = true
-            else
-                cache.healthTxt.Visible = false
-            end
-        else
-            cache.healthBg.Visible = false
-            cache.healthBar.Visible = false
-            cache.healthTxt.Visible = false
-        end
-
-        -- Skeleton
-        if S.Skeleton then
-            local bones = {
-                {"Head", "UpperTorso"},
-                {"UpperTorso", "LowerTorso"},
-                {"UpperTorso", "LeftUpperArm"},
-                {"LeftUpperArm", "LeftLowerArm"},
-                {"LeftLowerArm", "LeftHand"},
-                {"UpperTorso", "RightUpperArm"},
-                {"RightUpperArm", "RightLowerArm"},
-                {"RightLowerArm", "RightHand"},
-                {"LowerTorso", "LeftUpperLeg"},
-                {"LeftUpperLeg", "LeftLowerLeg"},
-                {"LeftLowerLeg", "LeftFoot"},
-                {"LowerTorso", "RightUpperLeg"},
-                {"RightUpperLeg", "RightLowerLeg"},
-                {"RightLowerLeg", "RightFoot"},
-            }
-            for i, pair in ipairs(bones) do
-                local a = char:FindFirstChild(pair[1])
-                local b = char:FindFirstChild(pair[2])
-                local line = cache.skel[i]
-                if a and b and line then
-                    local pa, oa = worldToScreen(a.Position)
-                    local pb, ob = worldToScreen(b.Position)
-                    if oa and ob then
-                        line.From = pa
-                        line.To = pb
-                        line.Color = S.SkelColor
-                        line.Visible = true
-                    else
-                        line.Visible = false
-                    end
-                elseif line then
-                    line.Visible = false
-                end
-            end
-        else
-            for _, line in pairs(cache.skel) do line.Visible = false end
-        end
-    end
-end
-
--- Chams
-local function updateChams()
-    for plr, hl in pairs(chamsCache) do
-        if not S.Chams or not isEnemy(plr) then
-            if hl and hl.Parent then hl:Destroy() end
-            chamsCache[plr] = nil
-        end
-    end
-    if not S.Chams then return end
-    for _, plr in ipairs(Players:GetPlayers()) do
-        if isEnemy(plr) and plr.Character then
-            if not chamsCache[plr] or not chamsCache[plr].Parent then
-                local hl = Instance.new("Highlight")
-                hl.FillColor = S.ChamsColor
-                hl.OutlineColor = Color3.new(1,1,1)
-                hl.FillTransparency = 0.55
-                hl.OutlineTransparency = 0.2
-                hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-                hl.Parent = plr.Character
-                chamsCache[plr] = hl
-            end
-        end
-    end
-end
-
--- ======================== AIMBOT LOOP ========================
-local function aimAt(part)
-    if not part then return end
-    local pos = getPredictedPos(part)
-    if S.AimMethod == "Camera" or S.SilentAim then
-        local cf = CFrame.new(Camera.CFrame.Position, pos)
-        Camera.CFrame = Camera.CFrame:Lerp(cf, S.Smoothness)
-    else
-        local screen = Camera:WorldToViewportPoint(pos)
-        local mousePos = UserInputService:GetMouseLocation()
-        local delta = Vector2.new(screen.X - mousePos.X, screen.Y - mousePos.Y) * S.Smoothness
-        mousemoverel(delta.X, delta.Y)
-    end
-end
-
--- ======================== COMBAT LOOPS ========================
-local function knifeAuraTick()
-    if not S.KnifeAura then return end
-    local now = tick()
-    if now - lastKnife < S.KnifeDelay then return end
-    local targetChar = getClosestInRange(S.KnifeRange)
-    if not targetChar then return end
-    local tool = getChar() and getChar():FindFirstChildOfClass("Tool")
-    if tool then
-        pcall(function()
-            tool:Activate()
-        end)
-        lastKnife = now
-    end
-end
-
-local function hitboxTick()
-    if not S.HitboxExpand then
-        for plr, sizes in pairs(originalSizes) do
-            local char = plr.Character
-            if char then
-                for partName, size in pairs(sizes) do
-                    local p = char:FindFirstChild(partName)
-                    if p and p:IsA("BasePart") then
-                        p.Size = size
-                    end
-                end
-            end
-        end
-        return
-    end
-    for _, plr in ipairs(Players:GetPlayers()) do
-        if isEnemy(plr) and plr.Character then
-            local char = plr.Character
-            if not originalSizes[plr] then originalSizes[plr] = {} end
-            for _, name in ipairs({"Head", "HumanoidRootPart", "UpperTorso", "LowerTorso"}) do
-                local p = char:FindFirstChild(name)
-                if p and p:IsA("BasePart") then
-                    if not originalSizes[plr][name] then
-                        originalSizes[plr][name] = p.Size
-                    end
-                    p.Size = Vector3.new(S.HitboxSize, S.HitboxSize, S.HitboxSize)
-                    p.Transparency = 0.7
-                    p.CanCollide = false
-                end
-            end
-        end
-    end
-end
-
--- ======================== MOVEMENT ========================
-local function movementTick()
-    local char = getChar()
-    local hum = getHum()
-    local hrp = getHRP()
-    if not (char and hum and hrp) then return end
-
-    if S.Speed then
-        hum.WalkSpeed = S.WalkSpeed
-    end
-
-    if S.Noclip then
-        for _, part in ipairs(char:GetDescendants()) do
-            if part:IsA("BasePart") then
-                part.CanCollide = false
-            end
-        end
-    end
-
-    if S.Fly then
-        if not flyBV or not flyBV.Parent then
-            flyBV = Instance.new("BodyVelocity")
-            flyBV.MaxForce = Vector3.new(9e9, 9e9, 9e9)
-            flyBV.Velocity = Vector3.zero
-            flyBV.Parent = hrp
-        end
-        if not flyBG or not flyBG.Parent then
-            flyBG = Instance.new("BodyGyro")
-            flyBG.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
-            flyBG.P = 9e4
-            flyBG.Parent = hrp
-        end
-        flyBG.CFrame = Camera.CFrame
-        local dir = Vector3.zero
-        if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir = dir + Camera.CFrame.LookVector end
-        if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir = dir - Camera.CFrame.LookVector end
-        if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir = dir - Camera.CFrame.RightVector end
-        if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir = dir + Camera.CFrame.RightVector end
-        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir = dir + Vector3.new(0, 1, 0) end
-        if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then dir = dir - Vector3.new(0, 1, 0) end
-        flyBV.Velocity = dir.Magnitude > 0 and dir.Unit * S.FlySpeed or Vector3.zero
-    end
-end
-
--- Infinite jump
-UserInputService.JumpRequest:Connect(function()
-    if S.InfJump then
-        local hum = getHum()
-        if hum then
-            hum:ChangeState(Enum.HumanoidStateType.Jumping)
-        end
-    end
-end)
-
--- ======================== INPUT ========================
-UserInputService.InputBegan:Connect(function(input, gp)
-    if gp then return end
-    if input.UserInputType == S.AimKey or input.UserInputType == Enum.UserInputType.MouseButton2 then
-        HoldingAim = true
-    end
-    if input.UserInputType == Enum.UserInputType.MouseButton1 then
-        HoldingFire = true
-    end
-end)
-
-UserInputService.InputEnded:Connect(function(input)
-    if input.UserInputType == S.AimKey or input.UserInputType == Enum.UserInputType.MouseButton2 then
-        HoldingAim = false
-    end
-    if input.UserInputType == Enum.UserInputType.MouseButton1 then
-        HoldingFire = false
-    end
-end)
-
--- ======================== MAIN RENDER LOOP ========================
-RunService.RenderStepped:Connect(function()
-    -- FOV
-    FOVCircle.Position = UserInputService:GetMouseLocation()
-    FOVCircle.Radius = S.FOV
-    FOVCircle.Color = S.FOVColor
-    FOVCircle.Visible = S.ShowFOV and (S.Aimbot or S.SilentAim)
-
-    -- Aimbot
-    if S.Aimbot or S.SilentAim then
-        local shouldAim = S.AlwaysOn or HoldingAim or (S.SilentAim and HoldingFire)
-        if shouldAim then
-            local target = getClosestTarget(S.FOV)
-            if target then
-                aimAt(target)
-            end
-        end
-    end
-
-    -- Triggerbot
-    if S.Triggerbot and HoldingFire == false then
-        local target = getClosestTarget(S.TriggerFOV)
-        if target and tick() - lastTrigger > S.TriggerDelay then
-            if math.random(1, 100) <= S.TriggerChance then
-                pcall(function()
-                    mouse1click()
-                end)
-                lastTrigger = tick()
-            end
-        end
-    end
-
-    updateESP()
-    updateChams()
-    knifeAuraTick()
-    hitboxTick()
-    movementTick()
-end)
-
--- ======================== REATTACH ========================
-Players.PlayerRemoving:Connect(function(plr)
-    clearESP(plr)
-    if chamsCache[plr] then
-        pcall(function() chamsCache[plr]:Destroy() end)
-        chamsCache[plr] = nil
-    end
-    originalSizes[plr] = nil
-end)
-
-LocalPlayer.CharacterAdded:Connect(function()
-    if S.AutoReattach then
-        task.wait(1)
-        -- re-bind nothing special needed; loops already live
-    end
-end)
-
--- ======================== NOTIFY ========================
-Window:Notify({
-    Title = "Kerr Hub • Murder Duels",
-    Message = "Loaded. Dominate.",
-    Duration = 5
+-- Setup (Settings tab only, no Main tab features, no transparency, big open window)
+local Win = Library:CreateWindow({
+	Title = "KERR HUB",
+	Tag = "v1.0",
+	ToggleKey = Enum.KeyCode.RightShift,
+	ToggleLogoUrl = TOGGLE_LOGO_URL,
+	Size = UDim2.fromOffset(780, 470),
+	MaxSize = Vector2.new(1280, 860),
+})
+
+local SettingsTab = Win:CreateTab("Settings", "ST")
+
+SettingsTab:AddSection({ Name = "APPEARANCE", Side = "Left" })
+SettingsTab:AddColorPicker({
+	Name = "Custom Accent",
+	Side = "Left",
+	Default = Theme.Accent,
+	ApplyToTheme = true,
+	Callback = function(color, hex)
+		Win:Notify({
+			Title = "Accent Updated",
+			Message = "Color set to " .. hex,
+			Duration = 2,
+			Accent = color,
+		})
+	end,
+})
+
+SettingsTab:AddSection({ Name = "ACTIONS", Side = "Right" })
+SettingsTab:AddResetButton({
+	Name = "Reset",
+	Side = "Right",
 })
-
-print("[KERR HUB] Murder Duels — ready")
