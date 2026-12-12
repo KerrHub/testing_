@@ -1,6 +1,5 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local Lighting = game:GetService("Lighting")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local CoreGui = game:GetService("CoreGui")
@@ -238,7 +237,6 @@ SubTabLabel.TextColor3 = Theme.TextSecondary
 SubTabLabel.TextXAlignment = Enum.TextXAlignment.Left
 SubTabLabel.Parent = TopBar
 
--- Renders the bi-discord emblem in the top-right Discord copy button
 local function BuildDiscordIcon(parent, color)
 	local holder = Instance.new("Frame")
 	holder.Name = "DiscordIcon"
@@ -250,7 +248,6 @@ local function BuildDiscordIcon(parent, color)
 
 	local iconColor = color or Theme.Accent
 
-	-- Wumpus head body + ear domes
 	local headShell = Instance.new("Frame")
 	headShell.AnchorPoint = Vector2.new(0.5, 0.5)
 	headShell.Size = UDim2.fromOffset(13.6, 9.6)
@@ -278,7 +275,6 @@ local function BuildDiscordIcon(parent, color)
 	rightEar.Parent = holder
 	Instance.new("UICorner", rightEar).CornerRadius = UDim.new(1, 0)
 
-	-- Inner visor pill + left/right eye pupils
 	local visor = Instance.new("Frame")
 	visor.AnchorPoint = Vector2.new(0.5, 0.5)
 	visor.Size = UDim2.fromOffset(9.8, 4.4)
@@ -431,7 +427,6 @@ local function CreatePageColumns(page)
 	return LeftCol, RightCol
 end
 
--- Renders the bi-crosshair reticle icon in Theme.Accent
 local function BuildCrosshairIcon(parent)
 	local holder = Instance.new("Frame")
 	holder.Name = "CrosshairIcon"
@@ -481,7 +476,6 @@ local function BuildCrosshairIcon(parent)
 	return holder
 end
 
--- Renders the bi-activity pulse icon using crisp vector segments (no raw SVG XML in Luau)
 local function BuildActivityIcon(parent)
 	local holder = Instance.new("Frame")
 	holder.Name = "ActivityIcon"
@@ -519,7 +513,6 @@ local function BuildActivityIcon(parent)
 	return holder
 end
 
--- Renders the bi-incognito spy hat + glasses icon using UI elements in Theme.Accent
 local function BuildIncognitoIcon(parent)
 	local holder = Instance.new("Frame")
 	holder.Name = "IncognitoIcon"
@@ -591,7 +584,6 @@ local function BuildIncognitoIcon(parent)
 	return holder
 end
 
--- Renders the bi-gear-fill cogwheel icon in Theme.Accent
 local function BuildGearFillIcon(parent)
 	local holder = Instance.new("Frame")
 	holder.Name = "GearFillIcon"
@@ -1053,12 +1045,11 @@ local function AddDropdown(parent, labelText, options, defaultOption, callback)
 end
 
 -- ==========================================
--- VISUALS MODULE (ESP, SKELETON, TRACERS, CROSSHAIR, HD GRAPHICS)
+-- VISUALS MODULE (ESP, SKELETON, TRACERS, CROSSHAIR)
 -- ==========================================
 local function createVisualsModule(ctx)
 	local vPlayers = ctx.Players
 	local vRunService = ctx.RunService
-	local vLighting = ctx.Lighting
 	local vLocalPlayer = ctx.LocalPlayer
 	local vTrackConn = ctx.trackConn
 	local getCamera = ctx.getCamera or function() return workspace.CurrentCamera end
@@ -1104,8 +1095,7 @@ local function createVisualsModule(ctx)
 		ESP = false,
 		SkeletonESP = false,
 		Tracers = false,
-		Crosshair = false,
-		HDGraphics = false
+		Crosshair = false
 	}
 
 	local CrosshairH = safeDrawing("Line", {
@@ -1123,117 +1113,6 @@ local function createVisualsModule(ctx)
 	local SkeletonCache = {}
 	local TracerCache = {}
 	local charConnections = {}
-
-	local savedLightingProps = nil
-	local createdHDEffects = {}
-
-	local function cleanupHDEffects()
-		for _, obj in ipairs(createdHDEffects) do
-			if obj and obj.Parent then
-				pcall(function() obj:Destroy() end)
-			end
-		end
-		table.clear(createdHDEffects)
-
-		for _, child in ipairs(vLighting:GetChildren()) do
-			if child:GetAttribute("KerrHubHDEffect") == true then
-				pcall(function() child:Destroy() end)
-			end
-		end
-	end
-
-	local function setHDGraphics(enabled)
-		state.HDGraphics = enabled and true or false
-		if state.HDGraphics then
-			if not savedLightingProps then
-				savedLightingProps = {
-					GlobalShadows = vLighting.GlobalShadows,
-					Brightness = vLighting.Brightness,
-					ExposureCompensation = vLighting.ExposureCompensation,
-					ColorShift_Top = vLighting.ColorShift_Top,
-					Ambient = vLighting.Ambient,
-					OutdoorAmbient = vLighting.OutdoorAmbient,
-					EnvironmentDiffuseScale = vLighting.EnvironmentDiffuseScale,
-					EnvironmentSpecularScale = vLighting.EnvironmentSpecularScale
-				}
-			end
-			cleanupHDEffects()
-			pcall(function()
-				vLighting.GlobalShadows = true
-				vLighting.Brightness = math.clamp(vLighting.Brightness + 0.55, 1.6, 3.8)
-				vLighting.ExposureCompensation = 0.12
-				vLighting.ColorShift_Top = Color3.fromRGB(255, 247, 232)
-				vLighting.Ambient = Color3.fromRGB(64, 70, 88)
-				vLighting.OutdoorAmbient = Color3.fromRGB(118, 128, 150)
-				vLighting.EnvironmentDiffuseScale = 0.92
-				vLighting.EnvironmentSpecularScale = 0.88
-			end)
-
-			local bloom = Instance.new("BloomEffect")
-			bloom.Name = "KerrHub_AestheticBloom"
-			bloom:SetAttribute("KerrHubHDEffect", true)
-			bloom.Intensity = 0.28
-			bloom.Size = 24
-			bloom.Threshold = 1.05
-			bloom.Parent = vLighting
-			table.insert(createdHDEffects, bloom)
-
-			local cc = Instance.new("ColorCorrectionEffect")
-			cc.Name = "KerrHub_AestheticColor"
-			cc:SetAttribute("KerrHubHDEffect", true)
-			cc.Brightness = 0.02
-			cc.Contrast = 0.14
-			cc.Saturation = 0.12
-			cc.TintColor = Color3.fromRGB(252, 249, 255)
-			cc.Parent = vLighting
-			table.insert(createdHDEffects, cc)
-
-			local sunRays = Instance.new("SunRaysEffect")
-			sunRays.Name = "KerrHub_AestheticSunRays"
-			sunRays:SetAttribute("KerrHubHDEffect", true)
-			sunRays.Intensity = 0.09
-			sunRays.Spread = 0.65
-			sunRays.Parent = vLighting
-			table.insert(createdHDEffects, sunRays)
-
-			local dof = Instance.new("DepthOfFieldEffect")
-			dof.Name = "KerrHub_AestheticDepth"
-			dof:SetAttribute("KerrHubHDEffect", true)
-			dof.FarIntensity = 0.08
-			dof.FocusDistance = 75
-			dof.InFocusRadius = 65
-			dof.NearIntensity = 0.02
-			dof.Parent = vLighting
-			table.insert(createdHDEffects, dof)
-
-			if not vLighting:FindFirstChildOfClass("Atmosphere") then
-				local atmo = Instance.new("Atmosphere")
-				atmo.Name = "KerrHub_AestheticAtmosphere"
-				atmo:SetAttribute("KerrHubHDEffect", true)
-				atmo.Density = 0.16
-				atmo.Offset = 0.1
-				atmo.Glare = 0.18
-				atmo.Haze = 0.28
-				atmo.Parent = vLighting
-				table.insert(createdHDEffects, atmo)
-			end
-		else
-			cleanupHDEffects()
-			if savedLightingProps then
-				pcall(function()
-					vLighting.GlobalShadows = savedLightingProps.GlobalShadows
-					vLighting.Brightness = savedLightingProps.Brightness
-					vLighting.ExposureCompensation = savedLightingProps.ExposureCompensation
-					vLighting.ColorShift_Top = savedLightingProps.ColorShift_Top
-					vLighting.Ambient = savedLightingProps.Ambient
-					vLighting.OutdoorAmbient = savedLightingProps.OutdoorAmbient
-					vLighting.EnvironmentDiffuseScale = savedLightingProps.EnvironmentDiffuseScale
-					vLighting.EnvironmentSpecularScale = savedLightingProps.EnvironmentSpecularScale
-				end)
-				savedLightingProps = nil
-			end
-		end
-	end
 
 	local function createESPObjects()
 		return {
@@ -1670,7 +1549,6 @@ local function createVisualsModule(ctx)
 			if CrosshairH then CrosshairH.Visible = state.Crosshair end
 			if CrosshairV then CrosshairV.Visible = state.Crosshair end
 		end,
-		SetHDGraphics = setHDGraphics,
 		SyncAccentColor = function()
 			local col = getAccentColor()
 			if CrosshairH then CrosshairH.Color = col end
@@ -1686,13 +1564,12 @@ local function createVisualsModule(ctx)
 			clearTracers()
 			safeRemoveDrawing(CrosshairH)
 			safeRemoveDrawing(CrosshairV)
-			setHDGraphics(false)
 		end
 	}
 end
 
 -- ==========================================
--- COMBAT TAB STATE & HELPERS (AIMBOT, SILENT AIM, AIMLOCK, VISIBLE CHECK, TARGET PARTS, DISTANCE, SMOOTHNESS)
+-- COMBAT TAB STATE & HELPERS
 -- ==========================================
 local Aimbot = false
 local SilentAim = false
@@ -1703,7 +1580,6 @@ local MaxAimDistance = 500
 local AimSmoothness = 0.25 -- 0.05 (very smooth) to 1.00 (instant)
 local SilentHitChance = 100
 local AimFOV = 150
-local RainbowFOV = false
 local BulletSpeed = 2500
 local Prediction = true
 local SilentTargetPos = nil
@@ -1719,6 +1595,23 @@ Players.PlayerRemoving:Connect(function(pObj)
 		LockedPlayer = nil
 	end
 end)
+
+local function isTeammate(pObj)
+	if not pObj or pObj == LocalPlayer then
+		return true
+	end
+	if LocalPlayer.Team ~= nil and pObj.Team ~= nil then
+		if LocalPlayer.Team == pObj.Team then
+			return true
+		end
+	end
+	if LocalPlayer.TeamColor ~= nil and pObj.TeamColor ~= nil then
+		if LocalPlayer.Team == nil and pObj.Team == nil and LocalPlayer.TeamColor == pObj.TeamColor then
+			return true
+		end
+	end
+	return false
+end
 
 local FovGui = Instance.new("ScreenGui")
 FovGui.Name = "KerrHubFovGui"
@@ -1754,13 +1647,6 @@ local CircleStroke = Instance.new("UIStroke", Circle)
 CircleStroke.Color = Theme.Accent
 CircleStroke.Thickness = 1.5
 CircleStroke.Transparency = 0.1
-
-local function syncFovColorWithTheme()
-	if not RainbowFOV then
-		CircleStroke.Color = Theme.Accent
-		GlowStroke.Color = Theme.Accent
-	end
-end
 
 local sharedRayParams = RaycastParams.new()
 sharedRayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -1828,7 +1714,7 @@ local function computePredictedPosition(targetPart, cam)
 end
 
 local function isPlayerTargetValid(pObj, screenCenter, originPos, ignoreFov)
-	if not pObj or pObj == LocalPlayer or not pObj.Character then
+	if not pObj or pObj == LocalPlayer or isTeammate(pObj) or not pObj.Character then
 		return false, nil, math.huge
 	end
 
@@ -2152,7 +2038,7 @@ trackConn(LocalPlayer.CharacterAdded:Connect(function(char)
 end))
 
 -- ==========================================
--- SIDEBAR TABS: COMBAT (CROSSHAIR), VISUAL (INCOGNITO), MOMENT (ACTIVITY), SETTING (GEAR-FILL)
+-- SIDEBAR TABS
 -- ==========================================
 AddCategory("Main")
 local CombatPage = AddTab("Combat", "crosshair", "Combat")
@@ -2162,11 +2048,9 @@ local MomentPage = AddTab("Moment", "activity", "Moment")
 AddCategory("Other")
 local SettingPage = AddTab("Setting", "gear-fill", "Setting")
 
--- Initialize Visuals Module
 local Visuals = createVisualsModule({
 	Players = Players,
 	RunService = RunService,
-	Lighting = Lighting,
 	LocalPlayer = LocalPlayer,
 	trackConn = trackConn,
 	getCamera = function() return workspace.CurrentCamera end,
@@ -2235,11 +2119,6 @@ AddSlider(CombatRight, "Smoothness", 5, 100, 25, 0, "%", function(v)
 	AimSmoothness = math.clamp(v / 100, 0.05, 1)
 end)
 
-AddToggle(CombatRight, "Rainbow FOV", false, function(v)
-	RainbowFOV = v
-	syncFovColorWithTheme()
-end)
-
 -- ==========================================
 -- VISUAL TAB UI CONTROLS
 -- ==========================================
@@ -2258,13 +2137,9 @@ AddToggle(VisualLeft, "Tracers", false, function(v)
 	Visuals.SetTracers(v)
 end)
 
-AddSectionHeader(VisualRight, "Screen & World")
+AddSectionHeader(VisualRight, "Screen")
 AddToggle(VisualRight, "Crosshair", false, function(v)
 	Visuals.SetCrosshair(v)
-end)
-
-AddToggle(VisualRight, "HD Graphics", false, function(v)
-	Visuals.SetHDGraphics(v)
 end)
 
 -- ==========================================
@@ -2361,15 +2236,8 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 		Circle.Size = UDim2.fromOffset(diameter, diameter)
 		GlowCircle.Position = UDim2.fromOffset(screenCenter.X, screenCenter.Y)
 		GlowCircle.Size = UDim2.fromOffset(diameter, diameter)
-
-		if RainbowFOV then
-			local col = Color3.fromHSV((os.clock() % 5) / 5, 1, 1)
-			CircleStroke.Color = col
-			GlowStroke.Color = col
-		else
-			CircleStroke.Color = Theme.Accent
-			GlowStroke.Color = Theme.Accent
-		end
+		CircleStroke.Color = Theme.Accent
+		GlowStroke.Color = Theme.Accent
 	end
 
 	if Aimbot or SilentAim or AimlockEnabled then
