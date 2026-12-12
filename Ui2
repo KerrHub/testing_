@@ -299,6 +299,73 @@ local function CreatePageColumns(page)
 	return LeftCol, RightCol
 end
 
+-- Renders the bi-crosshair reticle icon in Theme.Accent
+local function BuildCrosshairIcon(parent)
+	local holder = Instance.new("Frame")
+	holder.Name = "CrosshairIcon"
+	holder.Size = UDim2.new(0, 16, 0, 16)
+	holder.Position = UDim2.new(0.5, -8, 0.5, -8)
+	holder.BackgroundTransparency = 1
+	holder.Parent = parent
+
+	-- Outer ring (diameter ~12.8px around center 8, 8)
+	local outerRing = Instance.new("Frame")
+	outerRing.AnchorPoint = Vector2.new(0.5, 0.5)
+	outerRing.Size = UDim2.fromOffset(12.8, 12.8)
+	outerRing.Position = UDim2.fromOffset(8, 8)
+	outerRing.BackgroundTransparency = 1
+	outerRing.Parent = holder
+	Instance.new("UICorner", outerRing).CornerRadius = UDim.new(1, 0)
+	local outerStroke = Instance.new("UIStroke", outerRing)
+	outerStroke.Color = Theme.Accent
+	outerStroke.Thickness = 1.3
+
+	-- Center dot
+	local centerDot = Instance.new("Frame")
+	centerDot.AnchorPoint = Vector2.new(0.5, 0.5)
+	centerDot.Size = UDim2.fromOffset(3.6, 3.6)
+	centerDot.Position = UDim2.fromOffset(8, 8)
+	centerDot.BackgroundColor3 = Theme.Accent
+	centerDot.BorderSizePixel = 0
+	centerDot.Parent = holder
+	Instance.new("UICorner", centerDot).CornerRadius = UDim.new(1, 0)
+
+	-- Top, bottom, left, and right ticks
+	local topTick = Instance.new("Frame")
+	topTick.AnchorPoint = Vector2.new(0.5, 0.5)
+	topTick.Size = UDim2.fromOffset(1.3, 4.2)
+	topTick.Position = UDim2.fromOffset(8, 2.2)
+	topTick.BackgroundColor3 = Theme.Accent
+	topTick.BorderSizePixel = 0
+	topTick.Parent = holder
+
+	local bottomTick = Instance.new("Frame")
+	bottomTick.AnchorPoint = Vector2.new(0.5, 0.5)
+	bottomTick.Size = UDim2.fromOffset(1.3, 4.2)
+	bottomTick.Position = UDim2.fromOffset(8, 13.8)
+	bottomTick.BackgroundColor3 = Theme.Accent
+	bottomTick.BorderSizePixel = 0
+	bottomTick.Parent = holder
+
+	local leftTick = Instance.new("Frame")
+	leftTick.AnchorPoint = Vector2.new(0.5, 0.5)
+	leftTick.Size = UDim2.fromOffset(4.2, 1.3)
+	leftTick.Position = UDim2.fromOffset(2.2, 8)
+	leftTick.BackgroundColor3 = Theme.Accent
+	leftTick.BorderSizePixel = 0
+	leftTick.Parent = holder
+
+	local rightTick = Instance.new("Frame")
+	rightTick.AnchorPoint = Vector2.new(0.5, 0.5)
+	rightTick.Size = UDim2.fromOffset(4.2, 1.3)
+	rightTick.Position = UDim2.fromOffset(13.8, 8)
+	rightTick.BackgroundColor3 = Theme.Accent
+	rightTick.BorderSizePixel = 0
+	rightTick.Parent = holder
+
+	return holder
+end
+
 -- Renders the bi-activity pulse icon using crisp vector segments (no raw SVG XML in Luau)
 local function BuildActivityIcon(parent)
 	local holder = Instance.new("Frame")
@@ -468,7 +535,9 @@ local function AddTab(name, iconSpec, subHeaderText)
 	IconHolder.Parent = Btn
 
 	local Icon = nil
-	if iconSpec == "activity" then
+	if iconSpec == "crosshair" then
+		BuildCrosshairIcon(IconHolder)
+	elseif iconSpec == "activity" then
 		BuildActivityIcon(IconHolder)
 	elseif iconSpec == "incognito" then
 		BuildIncognitoIcon(IconHolder)
@@ -1512,6 +1581,11 @@ end
 -- ==========================================
 local Aimbot = false
 local SilentAim = false
+local VisibleCheck = true
+local AimlockType = "Camera" -- "Camera" or "Silent"
+local TargetPartMode = "Head" -- "Head", "Torso", "HumanoidRootPart"
+local MaxAimDistance = 500
+local AimSmoothness = 0.25 -- 0 = instant snap, higher = smoother lerp
 local SilentHitChance = 100
 local AimFOV = 150
 local RainbowFOV = false
@@ -1570,6 +1644,7 @@ local sharedRayParams = RaycastParams.new()
 sharedRayParams.FilterType = Enum.RaycastFilterType.Exclude
 
 local function WallCheck(position, character)
+	if not VisibleCheck then return true end
 	local cam = workspace.CurrentCamera
 	if not cam then return true end
 	local origin = cam.CFrame.Position
@@ -1583,24 +1658,47 @@ local function WallCheck(position, character)
 	return true
 end
 
+local function resolveTargetPart(character)
+	if not character then return nil end
+	if TargetPartMode == "Head" then
+		return character:FindFirstChild("Head")
+			or character:FindFirstChild("HumanoidRootPart")
+	elseif TargetPartMode == "Torso" then
+		return character:FindFirstChild("UpperTorso")
+			or character:FindFirstChild("Torso")
+			or character:FindFirstChild("HumanoidRootPart")
+	elseif TargetPartMode == "HumanoidRootPart" then
+		return character:FindFirstChild("HumanoidRootPart")
+			or character:FindFirstChild("Head")
+	end
+	return character:FindFirstChild("Head") or character:FindFirstChild("HumanoidRootPart")
+end
+
 local function getClosestTarget(screenCenter)
 	local cam = workspace.CurrentCamera
 	if not cam then return nil end
 
+	local currentChar = LocalPlayer.Character or cachedChar
+	local localRoot = currentChar and currentChar:FindFirstChild("HumanoidRootPart")
+	local originPos = localRoot and localRoot.Position or cam.CFrame.Position
+
 	local closestPart = nil
-	local shortestDistance = AimFOV
+	local shortestScreenDist = AimFOV
 
 	for _, pObj in ipairs(Players:GetPlayers()) do
 		if pObj ~= LocalPlayer and pObj.Character then
-			local head = pObj.Character:FindFirstChild("Head")
+			local targetPart = resolveTargetPart(pObj.Character)
 			local hum = pObj.Character:FindFirstChildOfClass("Humanoid")
-			if head and hum and hum.Health > 0 then
-				local pos, visible = cam:WorldToViewportPoint(head.Position)
-				if visible and pos.Z > 0 and WallCheck(head.Position, pObj.Character) then
-					local distance = (Vector2.new(pos.X, pos.Y) - screenCenter).Magnitude
-					if distance < shortestDistance then
-						shortestDistance = distance
-						closestPart = head
+			if targetPart and hum and hum.Health > 0 then
+				local worldDist = (targetPart.Position - originPos).Magnitude
+				if worldDist <= MaxAimDistance then
+					local pos, visible = cam:WorldToViewportPoint(targetPart.Position)
+					if visible and pos.Z > 0 and WallCheck(targetPart.Position, pObj.Character) then
+						local screenDist = (Vector2.new(pos.X, pos.Y) - screenCenter).Magnitude
+						if screenDist < shortestScreenDist then
+							shortestScreenDist = screenDist
+							closestPart = targetPart
+						end
 					end
 				end
 			end
@@ -1642,7 +1740,8 @@ do
 					return oldNamecall(self, ...)
 				end
 
-				if (not scriptUnloaded) and SilentAim and SilentTargetPos and self == workspace and rollSilentHitChance() then
+				local silentActive = SilentAim or (Aimbot and AimlockType == "Silent")
+				if (not scriptUnloaded) and silentActive and SilentTargetPos and self == workspace and rollSilentHitChance() then
 					local method = getNamecallMethodFn()
 					local args = { ... }
 
@@ -1842,10 +1941,10 @@ trackConn(LocalPlayer.CharacterAdded:Connect(function(char)
 end))
 
 -- ==========================================
--- SIDEBAR TABS: COMBAT (?), VISUAL (INCOGNITO), MOMENT (ACTIVITY), SETTING (GEAR-FILL)
+-- SIDEBAR TABS: COMBAT (CROSSHAIR), VISUAL (INCOGNITO), MOMENT (ACTIVITY), SETTING (GEAR-FILL)
 -- ==========================================
 AddCategory("Main")
-local CombatPage = AddTab("Combat", "?", "Combat")
+local CombatPage = AddTab("Combat", "crosshair", "Combat")
 local VisualPage = AddTab("Visual", "incognito", "Visual")
 local MomentPage = AddTab("Moment", "activity", "Moment")
 
@@ -1873,29 +1972,51 @@ local Visuals = createVisualsModule({
 -- ==========================================
 local CombatLeft, CombatRight = CreatePageColumns(CombatPage)
 
-AddSectionHeader(CombatLeft, "Targeting")
-AddToggle(CombatLeft, "Aimbot", false, function(v)
-	Aimbot = v
+local function refreshFovVisibility()
 	local showFov = Aimbot or SilentAim
 	Circle.Visible = showFov
 	GlowCircle.Visible = showFov
+end
+
+AddSectionHeader(CombatLeft, "Targeting")
+AddToggle(CombatLeft, "Aimbot", false, function(v)
+	Aimbot = v
+	refreshFovVisibility()
 end)
 
 AddToggle(CombatLeft, "Silent Aim", false, function(v)
 	SilentAim = v
 	if not SilentAim then SilentTargetPos = nil end
-	local showFov = Aimbot or SilentAim
-	Circle.Visible = showFov
-	GlowCircle.Visible = showFov
+	refreshFovVisibility()
+end)
+
+AddToggle(CombatLeft, "Visible Check", true, function(v)
+	VisibleCheck = v
+end)
+
+AddDropdown(CombatLeft, "Aimlock Type", { "Camera", "Silent" }, "Camera", function(opt)
+	AimlockType = opt
+end)
+
+AddDropdown(CombatLeft, "Target Parts", { "Head", "Torso", "HumanoidRootPart" }, "Head", function(opt)
+	TargetPartMode = opt
 end)
 
 AddSlider(CombatLeft, "Hit Chance", 0, 100, 100, 0, "%", function(v)
 	SilentHitChance = v
 end)
 
-AddSectionHeader(CombatRight, "FOV & Visuals")
+AddSectionHeader(CombatRight, "FOV & Tuning")
 AddSlider(CombatRight, "Aim FOV", 50, 500, 150, 0, "px", function(v)
 	AimFOV = v
+end)
+
+AddSlider(CombatRight, "Distance", 25, 1500, 500, 0, "m", function(v)
+	MaxAimDistance = v
+end)
+
+AddSlider(CombatRight, "Smoothness", 0, 100, 25, 0, "%", function(v)
+	AimSmoothness = math.clamp(v / 100, 0, 1)
 end)
 
 AddToggle(CombatRight, "Rainbow FOV", false, function(v)
@@ -1998,7 +2119,7 @@ AddDropdown(SetRight, "Profile", { "Default", "Profile 1", "Profile 2" }, "Defau
 -- ==========================================
 -- RENDERSTEPPED LOGIC (COMBAT & MOMENT)
 -- ==========================================
-trackConn(RunService.RenderStepped:Connect(function()
+trackConn(RunService.RenderStepped:Connect(function(dt)
 	if scriptUnloaded then return end
 
 	local char = LocalPlayer.Character
@@ -2037,9 +2158,17 @@ trackConn(RunService.RenderStepped:Connect(function()
 
 	if Aimbot or SilentAim then
 		local targetPos = getClosestTarget(screenCenter)
-		SilentTargetPos = SilentAim and targetPos or nil
-		if Aimbot and targetPos and cam then
-			cam.CFrame = CFrame.new(cam.CFrame.Position, targetPos)
+		local useSilent = SilentAim or (Aimbot and AimlockType == "Silent")
+		SilentTargetPos = useSilent and targetPos or nil
+
+		if Aimbot and AimlockType == "Camera" and targetPos and cam then
+			local desiredCFrame = CFrame.new(cam.CFrame.Position, targetPos)
+			if AimSmoothness <= 0 then
+				cam.CFrame = desiredCFrame
+			else
+				local alpha = math.clamp(1 - math.exp(-((1.05 - AimSmoothness) * 18) * math.max(dt, 0.001)), 0.02, 1)
+				cam.CFrame = cam.CFrame:Lerp(desiredCFrame, alpha)
+			end
 		end
 	else
 		SilentTargetPos = nil
