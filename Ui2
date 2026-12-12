@@ -1,7 +1,12 @@
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+local Lighting = game:GetService("Lighting")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local CoreGui = game:GetService("CoreGui")
+
+local LocalPlayer = Players.LocalPlayer
 
 local TargetGui = (gethui and gethui()) or CoreGui
 if TargetGui:FindFirstChild("KerrHubUI") then
@@ -43,6 +48,795 @@ end
 
 local LogoAssetId = GetImageAsset(LOGO_URL, "kerr_hub_toggle_logo.jpg")
 
+-- ==========================================
+-- CONNECTION & CLEANUP TRACKER
+-- ==========================================
+local trackedConnections = {}
+local function trackConn(conn)
+	if conn then
+		table.insert(trackedConnections, conn)
+	end
+	return conn
+end
+
+local function disconnectAllTracked()
+	for i = #trackedConnections, 1, -1 do
+		local c = trackedConnections[i]
+		if c and c.Connected then
+			pcall(function() c:Disconnect() end)
+		end
+		trackedConnections[i] = nil
+	end
+end
+
+-- ==========================================
+-- AIMBOT CONFIG & LOGIC
+-- ==========================================
+local AimbotConfig = {
+	Enabled = false,
+	FOV = 150,              -- Pixels from screen center
+	Smoothing = 0.25,       -- 0 = instant snap, closer to 1 = smoother/slower
+	TargetPart = "Head",    -- "Head" or "HumanoidRootPart"
+	TeamCheck = true,
+	WallCheck = true,
+	Prediction = true,
+	BulletSpeed = 2500
+}
+
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+
+local function isEnemy(targetPlayer)
+	if targetPlayer == LocalPlayer then
+		return false
+	end
+	if AimbotConfig.TeamCheck and LocalPlayer.Team and targetPlayer.Team == LocalPlayer.Team then
+		return false
+	end
+	return true
+end
+
+local function hasLineOfSight(camera, originPos, targetPart, character)
+	if not AimbotConfig.WallCheck then
+		return true
+	end
+
+	local filterList = {}
+	if LocalPlayer.Character then
+		table.insert(filterList, LocalPlayer.Character)
+	end
+	rayParams.FilterDescendantsInstances = filterList
+
+	local direction = targetPart.Position - originPos
+	local result = Workspace:Raycast(originPos, direction, rayParams)
+	if not result then
+		return true
+	end
+
+	return result.Instance:IsDescendantOf(character)
+end
+
+local function getPredictedPosition(camera, part)
+	local pos = part.Position
+	if not AimbotConfig.Prediction then
+		return pos
+	end
+
+	local dist = (camera.CFrame.Position - pos).Magnitude
+	local travelTime = dist / math.max(AimbotConfig.BulletSpeed, 1)
+	return pos + (part.AssemblyLinearVelocity * travelTime)
+end
+
+local function getBestTarget(camera, screenCenter)
+	local bestPos = nil
+	local bestDist = AimbotConfig.FOV
+
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if isEnemy(plr) and plr.Character then
+			local hum = plr.Character:FindFirstChildOfClass("Humanoid")
+			local part = plr.Character:FindFirstChild(AimbotConfig.TargetPart)
+				or plr.Character:FindFirstChild("Head")
+				or plr.Character:FindFirstChild("HumanoidRootPart")
+
+			if hum and hum.Health > 0 and part then
+				local screenPos, onScreen = camera:WorldToViewportPoint(part.Position)
+				if onScreen and screenPos.Z > 0 then
+					local screenDist = (Vector2.new(screenPos.X, screenPos.Y) - screenCenter).Magnitude
+					if screenDist <= bestDist and hasLineOfSight(camera, camera.CFrame.Position, part, plr.Character) then
+						bestDist = screenDist
+						bestPos = getPredictedPosition(camera, part)
+					end
+				end
+			end
+		end
+	end
+
+	return bestPos
+end
+
+local aimbotConn = trackConn(RunService.RenderStepped:Connect(function(dt)
+	if not AimbotConfig.Enabled then
+		return
+	end
+
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return
+	end
+
+	local screenCenter = Vector2.new(camera.ViewportSize.X * 0.5, camera.ViewportSize.Y * 0.5)
+	local targetPos = getBestTarget(camera, screenCenter)
+
+	if targetPos then
+		local desiredCFrame = CFrame.new(camera.CFrame.Position, targetPos)
+		if AimbotConfig.Smoothing <= 0 then
+			camera.CFrame = desiredCFrame
+		else
+			local alpha = 1 - math.pow(AimbotConfig.Smoothing, dt * 60)
+			camera.CFrame = camera.CFrame:Lerp(desiredCFrame, math.clamp(alpha, 0, 1))
+		end
+	end
+end))
+
+-- ==========================================
+-- VISUALS MODULE (ESP, SKELETON, TRACERS, CROSSHAIR, HD GRAPHICS)
+-- ==========================================
+local function createVisualsModule(ctx)
+	local PlayersRef = ctx.Players
+	local RunServiceRef = ctx.RunService
+	local LightingRef = ctx.Lighting
+	local LocalPlr = ctx.LocalPlayer
+	local trackConnection = ctx.trackConn
+	local getCamera = ctx.getCamera or function() return workspace.CurrentCamera end
+	local getLocalRoot = ctx.getLocalRoot or function()
+		local c = LocalPlr and LocalPlr.Character
+		return c and c:FindFirstChild("HumanoidRootPart") or nil
+	end
+	local getAccentColor = ctx.getAccentColor or function()
+		return Theme.Accent
+	end
+	local isEcoMode = ctx.isEcoMode or function()
+		return false
+	end
+
+	local CS2_Red = Color3.fromRGB(239, 68, 68)
+	local CS2_White = Color3.fromRGB(255, 255, 255)
+	local CS2_Green = Color3.fromRGB(34, 197, 94)
+	local CS2_Outline = Color3.fromRGB(10, 12, 18)
+
+	local hasDrawing = (typeof(Drawing) == "table" and typeof(Drawing.new) == "function")
+
+	local function safeDrawing(kind, props)
+		if not hasDrawing then return nil end
+		local ok, obj = pcall(function()
+			local d = Drawing.new(kind)
+			for k, v in pairs(props or {}) do
+				d[k] = v
+			end
+			return d
+		end)
+		return ok and obj or nil
+	end
+
+	local function safeRemoveDrawing(obj)
+		if not obj then return end
+		pcall(function()
+			obj.Visible = false
+			obj:Remove()
+		end)
+	end
+
+	local state = {
+		ESP = false,
+		SkeletonESP = false,
+		Tracers = false,
+		Crosshair = false,
+		HDGraphics = false
+	}
+
+	local CrosshairH = safeDrawing("Line", {
+		Visible = false,
+		Thickness = 1.6,
+		Color = getAccentColor()
+	})
+	local CrosshairV = safeDrawing("Line", {
+		Visible = false,
+		Thickness = 1.6,
+		Color = getAccentColor()
+	})
+
+	local ESPCache = {}
+	local SkeletonCache = {}
+	local TracerCache = {}
+	local charConnections = {}
+
+	local savedLightingProps = nil
+	local createdHDEffects = {}
+
+	local function cleanupHDEffects()
+		for _, obj in ipairs(createdHDEffects) do
+			if obj and obj.Parent then
+				pcall(function() obj:Destroy() end)
+			end
+		end
+		table.clear(createdHDEffects)
+
+		for _, child in ipairs(LightingRef:GetChildren()) do
+			if child:GetAttribute("KerrHubHDEffect") == true then
+				pcall(function() child:Destroy() end)
+			end
+		end
+	end
+
+	local function setHDGraphics(enabled)
+		state.HDGraphics = enabled and true or false
+		if state.HDGraphics then
+			if not savedLightingProps then
+				savedLightingProps = {
+					GlobalShadows = LightingRef.GlobalShadows,
+					Brightness = LightingRef.Brightness,
+					ExposureCompensation = LightingRef.ExposureCompensation,
+					ColorShift_Top = LightingRef.ColorShift_Top,
+					Ambient = LightingRef.Ambient,
+					OutdoorAmbient = LightingRef.OutdoorAmbient,
+					EnvironmentDiffuseScale = LightingRef.EnvironmentDiffuseScale,
+					EnvironmentSpecularScale = LightingRef.EnvironmentSpecularScale
+				}
+			end
+			cleanupHDEffects()
+			pcall(function()
+				LightingRef.GlobalShadows = true
+				LightingRef.Brightness = math.clamp(LightingRef.Brightness + 0.55, 1.6, 3.8)
+				LightingRef.ExposureCompensation = 0.12
+				LightingRef.ColorShift_Top = Color3.fromRGB(255, 247, 232)
+				LightingRef.Ambient = Color3.fromRGB(64, 70, 88)
+				LightingRef.OutdoorAmbient = Color3.fromRGB(118, 128, 150)
+				LightingRef.EnvironmentDiffuseScale = 0.92
+				LightingRef.EnvironmentSpecularScale = 0.88
+			end)
+
+			local bloom = Instance.new("BloomEffect")
+			bloom.Name = "KerrHub_AestheticBloom"
+			bloom:SetAttribute("KerrHubHDEffect", true)
+			bloom.Intensity = 0.28
+			bloom.Size = 24
+			bloom.Threshold = 1.05
+			bloom.Parent = LightingRef
+			table.insert(createdHDEffects, bloom)
+
+			local cc = Instance.new("ColorCorrectionEffect")
+			cc.Name = "KerrHub_AestheticColor"
+			cc:SetAttribute("KerrHubHDEffect", true)
+			cc.Brightness = 0.02
+			cc.Contrast = 0.14
+			cc.Saturation = 0.12
+			cc.TintColor = Color3.fromRGB(252, 249, 255)
+			cc.Parent = LightingRef
+			table.insert(createdHDEffects, cc)
+
+			local sunRays = Instance.new("SunRaysEffect")
+			sunRays.Name = "KerrHub_AestheticSunRays"
+			sunRays:SetAttribute("KerrHubHDEffect", true)
+			sunRays.Intensity = 0.09
+			sunRays.Spread = 0.65
+			sunRays.Parent = LightingRef
+			table.insert(createdHDEffects, sunRays)
+
+			local dof = Instance.new("DepthOfFieldEffect")
+			dof.Name = "KerrHub_AestheticDepth"
+			dof:SetAttribute("KerrHubHDEffect", true)
+			dof.FarIntensity = 0.08
+			dof.FocusDistance = 75
+			dof.InFocusRadius = 65
+			dof.NearIntensity = 0.02
+			dof.Parent = LightingRef
+			table.insert(createdHDEffects, dof)
+
+			if not LightingRef:FindFirstChildOfClass("Atmosphere") then
+				local atmo = Instance.new("Atmosphere")
+				atmo.Name = "KerrHub_AestheticAtmosphere"
+				atmo:SetAttribute("KerrHubHDEffect", true)
+				atmo.Density = 0.16
+				atmo.Offset = 0.1
+				atmo.Glare = 0.18
+				atmo.Haze = 0.28
+				atmo.Parent = LightingRef
+				table.insert(createdHDEffects, atmo)
+			end
+		else
+			cleanupHDEffects()
+			if savedLightingProps then
+				pcall(function()
+					LightingRef.GlobalShadows = savedLightingProps.GlobalShadows
+					LightingRef.Brightness = savedLightingProps.Brightness
+					LightingRef.ExposureCompensation = savedLightingProps.ExposureCompensation
+					LightingRef.ColorShift_Top = savedLightingProps.ColorShift_Top
+					LightingRef.Ambient = savedLightingProps.Ambient
+					LightingRef.OutdoorAmbient = savedLightingProps.OutdoorAmbient
+					LightingRef.EnvironmentDiffuseScale = savedLightingProps.EnvironmentDiffuseScale
+					LightingRef.EnvironmentSpecularScale = savedLightingProps.EnvironmentSpecularScale
+				end)
+				savedLightingProps = nil
+			end
+		end
+	end
+
+	local function createESPObjects()
+		return {
+			Box = safeDrawing("Square", {
+				Visible = false,
+				Thickness = 1.6,
+				Filled = false,
+				Color = CS2_Red
+			}),
+			HpBg = safeDrawing("Line", {
+				Visible = false,
+				Thickness = 3.5,
+				Color = CS2_Outline
+			}),
+			HpBar = safeDrawing("Line", {
+				Visible = false,
+				Thickness = 2.2,
+				Color = CS2_Green
+			}),
+			Label = safeDrawing("Text", {
+				Visible = false,
+				Center = true,
+				Outline = true,
+				OutlineColor = CS2_Outline,
+				Color = CS2_White,
+				Size = 12,
+				Font = 3
+			})
+		}
+	end
+
+	local function hideESPEntry(entry)
+		if not entry then return end
+		if entry.Box then entry.Box.Visible = false end
+		if entry.HpBg then entry.HpBg.Visible = false end
+		if entry.HpBar then entry.HpBar.Visible = false end
+		if entry.Label then entry.Label.Visible = false end
+	end
+
+	local function removeESPEntry(entry)
+		if not entry then return end
+		safeRemoveDrawing(entry.Box)
+		safeRemoveDrawing(entry.HpBg)
+		safeRemoveDrawing(entry.HpBar)
+		safeRemoveDrawing(entry.Label)
+	end
+
+	local function clearESP()
+		for pObj, entry in pairs(ESPCache) do
+			removeESPEntry(entry)
+			ESPCache[pObj] = nil
+		end
+	end
+
+	local function makeBoneLine()
+		return safeDrawing("Line", {
+			Visible = false,
+			Color = CS2_Red,
+			Thickness = 1.5
+		})
+	end
+
+	local function createSkeletonObjects(maxBones)
+		local bones = {}
+		for i = 1, maxBones do
+			bones[i] = makeBoneLine()
+		end
+		return bones
+	end
+
+	local function hideSkeleton(bones)
+		if not bones then return end
+		for _, line in ipairs(bones) do
+			if line then line.Visible = false end
+		end
+	end
+
+	local function removeSkeleton(bones)
+		if not bones then return end
+		for _, line in ipairs(bones) do
+			safeRemoveDrawing(line)
+		end
+	end
+
+	local function clearSkeletons()
+		for pObj, bones in pairs(SkeletonCache) do
+			removeSkeleton(bones)
+			SkeletonCache[pObj] = nil
+		end
+	end
+
+	local function createTracerLine()
+		return safeDrawing("Line", {
+			Visible = false,
+			Thickness = 1.4,
+			Color = CS2_Red
+		})
+	end
+
+	local function clearTracers()
+		for pObj, line in pairs(TracerCache) do
+			safeRemoveDrawing(line)
+			TracerCache[pObj] = nil
+		end
+	end
+
+	local function hidePlayerVisuals(pObj)
+		if ESPCache[pObj] then hideESPEntry(ESPCache[pObj]) end
+		if SkeletonCache[pObj] then hideSkeleton(SkeletonCache[pObj]) end
+		if TracerCache[pObj] then TracerCache[pObj].Visible = false end
+	end
+
+	local function cleanupPlayerVisuals(pObj)
+		if ESPCache[pObj] then
+			removeESPEntry(ESPCache[pObj])
+			ESPCache[pObj] = nil
+		end
+		if SkeletonCache[pObj] then
+			removeSkeleton(SkeletonCache[pObj])
+			SkeletonCache[pObj] = nil
+		end
+		if TracerCache[pObj] then
+			safeRemoveDrawing(TracerCache[pObj])
+			TracerCache[pObj] = nil
+		end
+	end
+
+	local function buildCharacterBones(char)
+		local pairsList = {}
+		local head = char:FindFirstChild("Head")
+		local upperTorso = char:FindFirstChild("UpperTorso")
+		local lowerTorso = char:FindFirstChild("LowerTorso")
+		local torso = char:FindFirstChild("Torso")
+		local hrp = char:FindFirstChild("HumanoidRootPart")
+
+		if upperTorso and lowerTorso then
+			local neckPos = head and head.Position or (upperTorso.CFrame * CFrame.new(0, 0.6, 0)).Position
+			local shoulderPos = upperTorso.Position
+			local hipPos = lowerTorso.Position
+
+			local lUpperArm = char:FindFirstChild("LeftUpperArm")
+			local lLowerArm = char:FindFirstChild("LeftLowerArm")
+			local lHand = char:FindFirstChild("LeftHand")
+
+			local rUpperArm = char:FindFirstChild("RightUpperArm")
+			local rLowerArm = char:FindFirstChild("RightLowerArm")
+			local rHand = char:FindFirstChild("RightHand")
+
+			local lUpperLeg = char:FindFirstChild("LeftUpperLeg")
+			local lLowerLeg = char:FindFirstChild("LeftLowerLeg")
+			local lFoot = char:FindFirstChild("LeftFoot")
+
+			local rUpperLeg = char:FindFirstChild("RightUpperLeg")
+			local rLowerLeg = char:FindFirstChild("RightLowerLeg")
+			local rFoot = char:FindFirstChild("RightFoot")
+
+			table.insert(pairsList, {neckPos, shoulderPos})
+			table.insert(pairsList, {shoulderPos, hipPos})
+
+			if lUpperArm then
+				table.insert(pairsList, {shoulderPos, lUpperArm.Position})
+				if lLowerArm then
+					table.insert(pairsList, {lUpperArm.Position, lLowerArm.Position})
+					if lHand then table.insert(pairsList, {lLowerArm.Position, lHand.Position}) end
+				end
+			end
+			if rUpperArm then
+				table.insert(pairsList, {shoulderPos, rUpperArm.Position})
+				if rLowerArm then
+					table.insert(pairsList, {rUpperArm.Position, rLowerArm.Position})
+					if rHand then table.insert(pairsList, {rLowerArm.Position, rHand.Position}) end
+				end
+			end
+			if lUpperLeg then
+				table.insert(pairsList, {hipPos, lUpperLeg.Position})
+				if lLowerLeg then
+					table.insert(pairsList, {lUpperLeg.Position, lLowerLeg.Position})
+					if lFoot then table.insert(pairsList, {lLowerLeg.Position, lFoot.Position}) end
+				end
+			end
+			if rUpperLeg then
+				table.insert(pairsList, {hipPos, rUpperLeg.Position})
+				if rLowerLeg then
+					table.insert(pairsList, {rUpperLeg.Position, rLowerLeg.Position})
+					if rFoot then table.insert(pairsList, {rLowerLeg.Position, rFoot.Position}) end
+				end
+			end
+		elseif torso then
+			local neckPos = head and head.Position or (torso.CFrame * CFrame.new(0, 1.2, 0)).Position
+			local topSpine = (torso.CFrame * CFrame.new(0, 0.65, 0)).Position
+			local botSpine = (torso.CFrame * CFrame.new(0, -0.75, 0)).Position
+
+			local lArm = char:FindFirstChild("Left Arm")
+			local rArm = char:FindFirstChild("Right Arm")
+			local lLeg = char:FindFirstChild("Left Leg")
+			local rLeg = char:FindFirstChild("Right Leg")
+
+			table.insert(pairsList, {neckPos, topSpine})
+			table.insert(pairsList, {topSpine, botSpine})
+
+			if lArm then
+				table.insert(pairsList, {topSpine, (lArm.CFrame * CFrame.new(0, 0.5, 0)).Position})
+				table.insert(pairsList, {(lArm.CFrame * CFrame.new(0, 0.5, 0)).Position, (lArm.CFrame * CFrame.new(0, -0.8, 0)).Position})
+			end
+			if rArm then
+				table.insert(pairsList, {topSpine, (rArm.CFrame * CFrame.new(0, 0.5, 0)).Position})
+				table.insert(pairsList, {(rArm.CFrame * CFrame.new(0, 0.5, 0)).Position, (rArm.CFrame * CFrame.new(0, -0.8, 0)).Position})
+			end
+			if lLeg then
+				table.insert(pairsList, {botSpine, (lLeg.CFrame * CFrame.new(0, 0.5, 0)).Position})
+				table.insert(pairsList, {(lLeg.CFrame * CFrame.new(0, 0.5, 0)).Position, (lLeg.CFrame * CFrame.new(0, -0.85, 0)).Position})
+			end
+			if rLeg then
+				table.insert(pairsList, {botSpine, (rLeg.CFrame * CFrame.new(0, 0.5, 0)).Position})
+				table.insert(pairsList, {(rLeg.CFrame * CFrame.new(0, 0.5, 0)).Position, (rLeg.CFrame * CFrame.new(0, -0.85, 0)).Position})
+			end
+		elseif hrp then
+			table.insert(pairsList, {(hrp.CFrame * CFrame.new(0, 2.2, 0)).Position, (hrp.CFrame * CFrame.new(0, -2.2, 0)).Position})
+		end
+
+		return pairsList
+	end
+
+	local function hookPlayerLifecycle(pObj)
+		if pObj == LocalPlr or charConnections[pObj] then return end
+		charConnections[pObj] = pObj.CharacterRemoving:Connect(function()
+			hidePlayerVisuals(pObj)
+		end)
+	end
+
+	for _, pObj in ipairs(PlayersRef:GetPlayers()) do
+		hookPlayerLifecycle(pObj)
+	end
+
+	trackConnection(PlayersRef.PlayerAdded:Connect(function(pObj)
+		hookPlayerLifecycle(pObj)
+	end))
+
+	trackConnection(PlayersRef.PlayerRemoving:Connect(function(pObj)
+		if charConnections[pObj] then
+			pcall(function() charConnections[pObj]:Disconnect() end)
+			charConnections[pObj] = nil
+		end
+		cleanupPlayerVisuals(pObj)
+	end))
+
+	local ecoElapsed = 0
+
+	trackConnection(RunServiceRef.RenderStepped:Connect(function(dt)
+		local cam = getCamera()
+		if not cam then return end
+
+		local screenCenter = Vector2.new(cam.ViewportSize.X * 0.5, cam.ViewportSize.Y * 0.5)
+		local accent = getAccentColor()
+
+		if state.Crosshair then
+			local gap = 4
+			local arm = 10
+			if CrosshairH then
+				CrosshairH.Color = accent
+				CrosshairH.From = Vector2.new(screenCenter.X - (gap + arm), screenCenter.Y)
+				CrosshairH.To = Vector2.new(screenCenter.X + (gap + arm), screenCenter.Y)
+				CrosshairH.Visible = true
+			end
+			if CrosshairV then
+				CrosshairV.Color = accent
+				CrosshairV.From = Vector2.new(screenCenter.X, screenCenter.Y - (gap + arm))
+				CrosshairV.To = Vector2.new(screenCenter.X, screenCenter.Y + (gap + arm))
+				CrosshairV.Visible = true
+			end
+		else
+			if CrosshairH then CrosshairH.Visible = false end
+			if CrosshairV then CrosshairV.Visible = false end
+		end
+
+		if not (state.ESP or state.SkeletonESP or state.Tracers) then
+			return
+		end
+
+		if isEcoMode() then
+			ecoElapsed += dt
+			if ecoElapsed < 0.033 then return end
+			ecoElapsed = 0
+		end
+
+		local localRoot = getLocalRoot()
+		local tracerOrigin = Vector2.new(cam.ViewportSize.X * 0.5, cam.ViewportSize.Y)
+
+		for _, pObj in ipairs(PlayersRef:GetPlayers()) do
+			if pObj == LocalPlr then continue end
+
+			local pChar = pObj.Character
+			local hrp = pChar and pChar:FindFirstChild("HumanoidRootPart")
+			local hum = pChar and pChar:FindFirstChildOfClass("Humanoid")
+			local validAlive = (hrp and hum and hum.Health > 0)
+
+			local rootPos, onScreen, topPos, bottomPos, width, height
+			if validAlive then
+				rootPos, onScreen = cam:WorldToViewportPoint(hrp.Position)
+				topPos = cam:WorldToViewportPoint((hrp.CFrame * CFrame.new(0, 3, 0)).Position)
+				bottomPos = cam:WorldToViewportPoint((hrp.CFrame * CFrame.new(0, -3.5, 0)).Position)
+				if onScreen and rootPos.Z > 0 then
+					height = math.clamp(math.abs(bottomPos.Y - topPos.Y), 14, 600)
+					width = math.clamp(height * 0.55, 10, 400)
+				else
+					onScreen = false
+				end
+			end
+
+			if state.ESP then
+				if not ESPCache[pObj] then ESPCache[pObj] = createESPObjects() end
+				local entry = ESPCache[pObj]
+				if validAlive and onScreen and entry.Box then
+					local boxX = rootPos.X - (width * 0.5)
+					local boxY = topPos.Y
+
+					entry.Box.Size = Vector2.new(width, height)
+					entry.Box.Position = Vector2.new(boxX, boxY)
+					entry.Box.Color = CS2_Red
+					entry.Box.Visible = true
+
+					if entry.HpBg and entry.HpBar then
+						local hpRatio = math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1)
+						local hpX = math.max(boxX - 5, 2)
+						local hpBottomY = boxY + height
+						local hpTopY = hpBottomY - (height * hpRatio)
+
+						entry.HpBg.From = Vector2.new(hpX, boxY)
+						entry.HpBg.To = Vector2.new(hpX, hpBottomY)
+						entry.HpBg.Visible = true
+
+						entry.HpBar.From = Vector2.new(hpX, hpBottomY)
+						entry.HpBar.To = Vector2.new(hpX, hpTopY)
+						entry.HpBar.Color = CS2_Green
+						entry.HpBar.Visible = true
+					end
+
+					if entry.Label then
+						local distText = ""
+						if localRoot then
+							local studs = math.floor((localRoot.Position - hrp.Position).Magnitude)
+							distText = " [" .. tostring(studs) .. "m]"
+						end
+						entry.Label.Text = pObj.Name .. distText
+						entry.Label.Color = CS2_White
+						entry.Label.Position = Vector2.new(rootPos.X, math.max(boxY - 15, 4))
+						entry.Label.Visible = true
+					end
+				else
+					hideESPEntry(entry)
+				end
+			elseif ESPCache[pObj] then
+				hideESPEntry(ESPCache[pObj])
+			end
+
+			if state.SkeletonESP then
+				if validAlive and onScreen then
+					local bonePairs = buildCharacterBones(pChar)
+					local needed = #bonePairs
+					if not SkeletonCache[pObj] then
+						SkeletonCache[pObj] = createSkeletonObjects(needed)
+					elseif #SkeletonCache[pObj] < needed then
+						for idx = #SkeletonCache[pObj] + 1, needed do
+							SkeletonCache[pObj][idx] = makeBoneLine()
+						end
+					end
+
+					local lines = SkeletonCache[pObj]
+					for idx = 1, #lines do
+						local line = lines[idx]
+						local pair = bonePairs[idx]
+						if line and pair then
+							local p1Screen, vis1 = cam:WorldToViewportPoint(pair[1])
+							local p2Screen, vis2 = cam:WorldToViewportPoint(pair[2])
+							if vis1 and vis2 and p1Screen.Z > 0 and p2Screen.Z > 0 then
+								line.From = Vector2.new(p1Screen.X, p1Screen.Y)
+								line.To = Vector2.new(p2Screen.X, p2Screen.Y)
+								line.Color = CS2_Red
+								line.Visible = true
+							else
+								line.Visible = false
+							end
+						elseif line then
+							line.Visible = false
+						end
+					end
+				elseif SkeletonCache[pObj] then
+					hideSkeleton(SkeletonCache[pObj])
+				end
+			elseif SkeletonCache[pObj] then
+				hideSkeleton(SkeletonCache[pObj])
+			end
+
+			if state.Tracers then
+				if not TracerCache[pObj] then TracerCache[pObj] = createTracerLine() end
+				local line = TracerCache[pObj]
+				if line then
+					if validAlive and onScreen then
+						line.From = tracerOrigin
+						line.To = Vector2.new(rootPos.X, bottomPos.Y)
+						line.Color = CS2_Red
+						line.Visible = true
+					else
+						line.Visible = false
+					end
+				end
+			elseif TracerCache[pObj] then
+				TracerCache[pObj].Visible = false
+			end
+		end
+	end))
+
+	return {
+		SetESP = function(v)
+			state.ESP = v and true or false
+			if not state.ESP then clearESP() end
+		end,
+		SetSkeletonESP = function(v)
+			state.SkeletonESP = v and true or false
+			if not state.SkeletonESP then clearSkeletons() end
+		end,
+		SetTracers = function(v)
+			state.Tracers = v and true or false
+			if not state.Tracers then clearTracers() end
+		end,
+		SetCrosshair = function(v)
+			state.Crosshair = v and true or false
+			if CrosshairH then CrosshairH.Visible = state.Crosshair end
+			if CrosshairV then CrosshairV.Visible = state.Crosshair end
+		end,
+		SetHDGraphics = setHDGraphics,
+		SyncAccentColor = function()
+			local col = getAccentColor()
+			if CrosshairH then CrosshairH.Color = col end
+			if CrosshairV then CrosshairV.Color = col end
+		end,
+		Destroy = function()
+			for _, conn in pairs(charConnections) do
+				pcall(function() conn:Disconnect() end)
+			end
+			table.clear(charConnections)
+			clearESP()
+			clearSkeletons()
+			clearTracers()
+			safeRemoveDrawing(CrosshairH)
+			safeRemoveDrawing(CrosshairV)
+			setHDGraphics(false)
+		end
+	}
+end
+
+local ecoModeEnabled = false
+
+local VisualsModule = createVisualsModule({
+	Players = Players,
+	RunService = RunService,
+	Lighting = Lighting,
+	LocalPlayer = LocalPlayer,
+	trackConn = trackConn,
+	getCamera = function()
+		return Workspace.CurrentCamera
+	end,
+	getLocalRoot = function()
+		local c = LocalPlayer and LocalPlayer.Character
+		return c and c:FindFirstChild("HumanoidRootPart") or nil
+	end,
+	getAccentColor = function()
+		return Theme.Accent
+	end,
+	isEcoMode = function()
+		return ecoModeEnabled
+	end
+})
+
+-- ==========================================
+-- KERR HUB UI
+-- ==========================================
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "KerrHubUI"
 ScreenGui.ResetOnSpawn = false
@@ -87,8 +881,9 @@ OpenBtn.MouseButton1Click:Connect(function()
 	MainFrame.Visible = not MainFrame.Visible
 end)
 
+local MenuToggleKey = Enum.KeyCode.RightShift
 UserInputService.InputBegan:Connect(function(input, gpe)
-	if not gpe and input.KeyCode == Enum.KeyCode.RightShift then
+	if not gpe and input.KeyCode == MenuToggleKey then
 		MainFrame.Visible = not MainFrame.Visible
 	end
 end)
@@ -695,25 +1490,60 @@ local VisualPage = AddTab("Visual", "×", "Visual")
 AddCategory("Other")
 local SettingPage = AddTab("Setting", "@", "Setting")
 
--- Combat Page
+-- Combat Page (Aimbot wired to AimbotConfig)
 local CombatLeft, CombatRight = CreatePageColumns(CombatPage)
-AddSectionHeader(CombatLeft, "Combat Options")
-AddToggle(CombatLeft, "Toggle 1", false)
-AddToggle(CombatLeft, "Toggle 2", false)
-AddSectionHeader(CombatRight, "Combat Sliders")
-AddSlider(CombatRight, "Value 1", 0, 100, 50, 0)
-AddDropdown(CombatRight, "Mode", { "Option 1", "Option 2" }, "Option 1")
 
--- Visual Page
+AddSectionHeader(CombatLeft, "Aimbot")
+AddToggle(CombatLeft, "Enable Aimbot", AimbotConfig.Enabled, function(state)
+	AimbotConfig.Enabled = state
+end)
+AddToggle(CombatLeft, "Team Check", AimbotConfig.TeamCheck, function(state)
+	AimbotConfig.TeamCheck = state
+end)
+AddToggle(CombatLeft, "Wall Check", AimbotConfig.WallCheck, function(state)
+	AimbotConfig.WallCheck = state
+end)
+AddToggle(CombatLeft, "Prediction", AimbotConfig.Prediction, function(state)
+	AimbotConfig.Prediction = state
+end)
+
+AddSectionHeader(CombatRight, "Aimbot Settings")
+AddSlider(CombatRight, "FOV", 10, 800, AimbotConfig.FOV, 0, function(val)
+	AimbotConfig.FOV = val
+end)
+AddSlider(CombatRight, "Smoothing", 0.00, 1.00, AimbotConfig.Smoothing, 2, function(val)
+	AimbotConfig.Smoothing = val
+end)
+AddDropdown(CombatRight, "Target Part", { "Head", "HumanoidRootPart" }, AimbotConfig.TargetPart, function(opt)
+	AimbotConfig.TargetPart = opt
+end)
+AddSlider(CombatRight, "Bullet Speed", 100, 10000, AimbotConfig.BulletSpeed, 0, function(val)
+	AimbotConfig.BulletSpeed = val
+end)
+
+-- Visual Page (ESP, Skeleton ESP, Tracers, Crosshair, HD Graphics)
 local VisualLeft, VisualRight = CreatePageColumns(VisualPage)
-AddSectionHeader(VisualLeft, "Visual Options")
-AddToggle(VisualLeft, "Toggle 1", false)
-AddToggle(VisualLeft, "Toggle 2", false)
-AddSectionHeader(VisualRight, "Visual Sliders")
-AddSlider(VisualRight, "Value 1", 0, 100, 50, 0)
-AddDropdown(VisualRight, "Style", { "Style 1", "Style 2" }, "Style 1")
 
--- Setting Page
+AddSectionHeader(VisualLeft, "Player Visuals")
+AddToggle(VisualLeft, "ESP", false, function(state)
+	VisualsModule.SetESP(state)
+end)
+AddToggle(VisualLeft, "Skeleton ESP", false, function(state)
+	VisualsModule.SetSkeletonESP(state)
+end)
+AddToggle(VisualLeft, "Tracers", false, function(state)
+	VisualsModule.SetTracers(state)
+end)
+
+AddSectionHeader(VisualRight, "Screen & World")
+AddToggle(VisualRight, "Crosshair", false, function(state)
+	VisualsModule.SetCrosshair(state)
+end)
+AddToggle(VisualRight, "HD Graphics", false, function(state)
+	VisualsModule.SetHDGraphics(state)
+end)
+
+-- Setting Page (UI Scale working, no extra options)
 local SetLeft, SetRight = CreatePageColumns(SettingPage)
 AddSectionHeader(SetLeft, "Display")
 AddSlider(SetLeft, "Scale", 50, 150, 100, 0, function(val)
@@ -721,8 +1551,18 @@ AddSlider(SetLeft, "Scale", 50, 150, 100, 0, function(val)
 end)
 
 AddSectionHeader(SetRight, "UI & Controls")
-AddKeybind(SetRight, "Bind:", "RightShift")
+AddKeybind(SetRight, "Bind:", "RightShift", function(key)
+	if typeof(key) == "EnumItem" and key.EnumType == Enum.KeyCode then
+		MenuToggleKey = key
+	end
+end)
 AddDropdown(SetRight, "Profile", { "Default", "Profile 1", "Profile 2" }, "Default")
+
+ScreenGui.Destroying:Connect(function()
+	AimbotConfig.Enabled = false
+	VisualsModule.Destroy()
+	disconnectAllTracked()
+end)
 
 if Tabs[1] then
 	Tabs[1].Page.Visible = true
