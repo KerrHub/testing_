@@ -22,8 +22,8 @@ local Theme = {
 	TextMuted = Color3.fromRGB(95, 100, 115),
 }
 
-local DISCORD_INVITE = "https://discord.gg/QxRKp9wNeE"
 local LOGO_URL = "https://raw.githubusercontent.com/KerrHub/Kerrhub.png/refs/heads/main/2f08b843f04c28f61a85d3f16544539e.jpg"
+local DISCORD_INVITE = "https://discord.gg/QxRKp9wNeE"
 
 local function GetImageAsset(url, fileName)
 	if writefile and getcustomasset then
@@ -222,6 +222,7 @@ RightContainer.BackgroundTransparency = 1
 RightContainer.Parent = MainFrame
 
 local TopBar = Instance.new("Frame")
+TopBar.Name = "TopBar"
 TopBar.Size = UDim2.new(1, 0, 0, 42)
 TopBar.BackgroundTransparency = 1
 TopBar.Parent = RightContainer
@@ -237,51 +238,74 @@ SubTabLabel.TextColor3 = Theme.TextSecondary
 SubTabLabel.TextXAlignment = Enum.TextXAlignment.Left
 SubTabLabel.Parent = TopBar
 
--- Renders the bi-discord emblem in Theme.Accent inside the compact top-right badge
-local function BuildDiscordIcon(parent)
+-- Renders the bi-discord emblem in the top-right Discord copy button
+local function BuildDiscordIcon(parent, color)
 	local holder = Instance.new("Frame")
 	holder.Name = "DiscordIcon"
 	holder.AnchorPoint = Vector2.new(0.5, 0.5)
-	holder.Size = UDim2.fromOffset(14, 14)
+	holder.Size = UDim2.fromOffset(16, 16)
 	holder.Position = UDim2.fromScale(0.5, 0.5)
 	holder.BackgroundTransparency = 1
 	holder.Parent = parent
 
-	local body = Instance.new("Frame")
-	body.AnchorPoint = Vector2.new(0.5, 0.5)
-	body.Size = UDim2.fromOffset(12.2, 8.6)
-	body.Position = UDim2.fromOffset(7, 7.2)
-	body.BackgroundColor3 = Theme.Accent
-	body.BorderSizePixel = 0
-	body.Parent = holder
-	Instance.new("UICorner", body).CornerRadius = UDim.new(0.42, 0)
+	local iconColor = color or Theme.Accent
 
-	local topArch = Instance.new("Frame")
-	topArch.AnchorPoint = Vector2.new(0.5, 0.5)
-	topArch.Size = UDim2.fromOffset(8.2, 3.2)
-	topArch.Position = UDim2.fromOffset(7, 3.4)
-	topArch.BackgroundColor3 = Theme.Accent
-	topArch.BorderSizePixel = 0
-	topArch.Parent = holder
-	Instance.new("UICorner", topArch).CornerRadius = UDim.new(1, 0)
+	-- Wumpus head body + ear domes
+	local headShell = Instance.new("Frame")
+	headShell.AnchorPoint = Vector2.new(0.5, 0.5)
+	headShell.Size = UDim2.fromOffset(13.6, 9.6)
+	headShell.Position = UDim2.fromOffset(8, 8.2)
+	headShell.BackgroundColor3 = iconColor
+	headShell.BorderSizePixel = 0
+	headShell.Parent = holder
+	Instance.new("UICorner", headShell).CornerRadius = UDim.new(0.45, 0)
+
+	local leftEar = Instance.new("Frame")
+	leftEar.AnchorPoint = Vector2.new(0.5, 0.5)
+	leftEar.Size = UDim2.fromOffset(4.2, 4.2)
+	leftEar.Position = UDim2.fromOffset(3.6, 3.8)
+	leftEar.BackgroundColor3 = iconColor
+	leftEar.BorderSizePixel = 0
+	leftEar.Parent = holder
+	Instance.new("UICorner", leftEar).CornerRadius = UDim.new(1, 0)
+
+	local rightEar = Instance.new("Frame")
+	rightEar.AnchorPoint = Vector2.new(0.5, 0.5)
+	rightEar.Size = UDim2.fromOffset(4.2, 4.2)
+	rightEar.Position = UDim2.fromOffset(12.4, 3.8)
+	rightEar.BackgroundColor3 = iconColor
+	rightEar.BorderSizePixel = 0
+	rightEar.Parent = holder
+	Instance.new("UICorner", rightEar).CornerRadius = UDim.new(1, 0)
+
+	-- Inner visor pill + left/right eye pupils
+	local visor = Instance.new("Frame")
+	visor.AnchorPoint = Vector2.new(0.5, 0.5)
+	visor.Size = UDim2.fromOffset(9.8, 4.4)
+	visor.Position = UDim2.fromOffset(8, 8.4)
+	visor.BackgroundColor3 = Theme.ElementBg
+	visor.BorderSizePixel = 0
+	visor.ZIndex = 2
+	visor.Parent = holder
+	Instance.new("UICorner", visor).CornerRadius = UDim.new(1, 0)
 
 	local leftEye = Instance.new("Frame")
 	leftEye.AnchorPoint = Vector2.new(0.5, 0.5)
 	leftEye.Size = UDim2.fromOffset(2.6, 2.8)
-	leftEye.Position = UDim2.fromOffset(4.9, 7.3)
-	leftEye.BackgroundColor3 = Theme.ElementBg
+	leftEye.Position = UDim2.fromOffset(5.5, 8.4)
+	leftEye.BackgroundColor3 = iconColor
 	leftEye.BorderSizePixel = 0
-	leftEye.ZIndex = 2
+	leftEye.ZIndex = 3
 	leftEye.Parent = holder
 	Instance.new("UICorner", leftEye).CornerRadius = UDim.new(1, 0)
 
 	local rightEye = Instance.new("Frame")
 	rightEye.AnchorPoint = Vector2.new(0.5, 0.5)
 	rightEye.Size = UDim2.fromOffset(2.6, 2.8)
-	rightEye.Position = UDim2.fromOffset(9.1, 7.3)
-	rightEye.BackgroundColor3 = Theme.ElementBg
+	rightEye.Position = UDim2.fromOffset(10.5, 8.4)
+	rightEye.BackgroundColor3 = iconColor
 	rightEye.BorderSizePixel = 0
-	rightEye.ZIndex = 2
+	rightEye.ZIndex = 3
 	rightEye.Parent = holder
 	Instance.new("UICorner", rightEye).CornerRadius = UDim.new(1, 0)
 
@@ -289,38 +313,57 @@ local function BuildDiscordIcon(parent)
 end
 
 local DiscordBtn = Instance.new("TextButton")
-DiscordBtn.Name = "DiscordBadge"
+DiscordBtn.Name = "DiscordCopyBtn"
 DiscordBtn.AnchorPoint = Vector2.new(1, 0.5)
-DiscordBtn.Size = UDim2.new(0, 24, 0, 24)
+DiscordBtn.Size = UDim2.fromOffset(92, 26)
 DiscordBtn.Position = UDim2.new(1, -14, 0.5, 0)
 DiscordBtn.BackgroundColor3 = Theme.ElementBg
 DiscordBtn.Text = ""
 DiscordBtn.AutoButtonColor = false
 DiscordBtn.Parent = TopBar
 
-Instance.new("UICorner", DiscordBtn).CornerRadius = UDim.new(0, 5)
+Instance.new("UICorner", DiscordBtn).CornerRadius = UDim.new(0, 6)
 local DiscordStroke = Instance.new("UIStroke", DiscordBtn)
 DiscordStroke.Color = Theme.Border
 DiscordStroke.Thickness = 1
 
-BuildDiscordIcon(DiscordBtn)
+BuildDiscordIcon(DiscordBtn, Theme.Accent).Position = UDim2.fromOffset(17, 13)
 
-local discordCopiedResetTask = nil
+local DiscordLabel = Instance.new("TextLabel")
+DiscordLabel.Name = "DiscordLabel"
+DiscordLabel.Size = UDim2.new(1, -28, 1, 0)
+DiscordLabel.Position = UDim2.new(0, 26, 0, 0)
+DiscordLabel.BackgroundTransparency = 1
+DiscordLabel.Text = "Discord"
+DiscordLabel.Font = Enum.Font.GothamMedium
+DiscordLabel.TextSize = 11
+DiscordLabel.TextColor3 = Theme.TextPrimary
+DiscordLabel.TextXAlignment = Enum.TextXAlignment.Left
+DiscordLabel.Parent = DiscordBtn
+
+local discordFeedbackToken = 0
 DiscordBtn.MouseButton1Click:Connect(function()
-	pcall(function()
-		if setclipboard then
-			setclipboard(DISCORD_INVITE)
-		elseif toclipboard then
-			toclipboard(DISCORD_INVITE)
-		end
-	end)
-	TweenService:Create(DiscordStroke, TweenInfo.new(0.15), { Color = Theme.Accent }):Play()
-	if discordCopiedResetTask then
-		task.cancel(discordCopiedResetTask)
+	discordFeedbackToken += 1
+	local currentToken = discordFeedbackToken
+
+	local copied = false
+	if typeof(setclipboard) == "function" then
+		copied = pcall(setclipboard, DISCORD_INVITE)
+	elseif typeof(toclipboard) == "function" then
+		copied = pcall(toclipboard, DISCORD_INVITE)
 	end
-	discordCopiedResetTask = task.delay(0.8, function()
-		if DiscordStroke and DiscordStroke.Parent then
-			TweenService:Create(DiscordStroke, TweenInfo.new(0.2), { Color = Theme.Border }):Play()
+
+	DiscordLabel.Text = copied and "Copied!" or "No Clip"
+	TweenService:Create(DiscordStroke, TweenInfo.new(0.15), {
+		Color = copied and Theme.Accent or Theme.TextSecondary
+	}):Play()
+
+	task.delay(1.4, function()
+		if discordFeedbackToken == currentToken and DiscordLabel and DiscordLabel.Parent then
+			DiscordLabel.Text = "Discord"
+			TweenService:Create(DiscordStroke, TweenInfo.new(0.15), {
+				Color = Theme.Border
+			}):Play()
 		end
 	end)
 end)
@@ -399,54 +442,39 @@ local function BuildCrosshairIcon(parent)
 
 	local outerRing = Instance.new("Frame")
 	outerRing.AnchorPoint = Vector2.new(0.5, 0.5)
-	outerRing.Size = UDim2.fromOffset(12.2, 12.2)
+	outerRing.Size = UDim2.fromOffset(12.4, 12.4)
 	outerRing.Position = UDim2.fromOffset(8, 8)
 	outerRing.BackgroundTransparency = 1
+	outerRing.BorderSizePixel = 0
 	outerRing.Parent = holder
 	Instance.new("UICorner", outerRing).CornerRadius = UDim.new(1, 0)
 	local ringStroke = Instance.new("UIStroke", outerRing)
 	ringStroke.Color = Theme.Accent
 	ringStroke.Thickness = 1.4
 
-	local topTick = Instance.new("Frame")
-	topTick.AnchorPoint = Vector2.new(0.5, 0.5)
-	topTick.Size = UDim2.fromOffset(1.4, 3.2)
-	topTick.Position = UDim2.fromOffset(8, 2.2)
-	topTick.BackgroundColor3 = Theme.Accent
-	topTick.BorderSizePixel = 0
-	topTick.Parent = holder
-
-	local bottomTick = Instance.new("Frame")
-	bottomTick.AnchorPoint = Vector2.new(0.5, 0.5)
-	bottomTick.Size = UDim2.fromOffset(1.4, 3.2)
-	bottomTick.Position = UDim2.fromOffset(8, 13.8)
-	bottomTick.BackgroundColor3 = Theme.Accent
-	bottomTick.BorderSizePixel = 0
-	bottomTick.Parent = holder
-
-	local leftTick = Instance.new("Frame")
-	leftTick.AnchorPoint = Vector2.new(0.5, 0.5)
-	leftTick.Size = UDim2.fromOffset(3.2, 1.4)
-	leftTick.Position = UDim2.fromOffset(2.2, 8)
-	leftTick.BackgroundColor3 = Theme.Accent
-	leftTick.BorderSizePixel = 0
-	leftTick.Parent = holder
-
-	local rightTick = Instance.new("Frame")
-	rightTick.AnchorPoint = Vector2.new(0.5, 0.5)
-	rightTick.Size = UDim2.fromOffset(3.2, 1.4)
-	rightTick.Position = UDim2.fromOffset(13.8, 8)
-	rightTick.BackgroundColor3 = Theme.Accent
-	rightTick.BorderSizePixel = 0
-	rightTick.Parent = holder
+	local ticks = {
+		{ w = 1.4, h = 3.2, x = 8, y = 2.1 },
+		{ w = 1.4, h = 3.2, x = 8, y = 13.9 },
+		{ w = 3.2, h = 1.4, x = 2.1, y = 8 },
+		{ w = 3.2, h = 1.4, x = 13.9, y = 8 },
+	}
+	for _, t in ipairs(ticks) do
+		local bar = Instance.new("Frame")
+		bar.AnchorPoint = Vector2.new(0.5, 0.5)
+		bar.Size = UDim2.fromOffset(t.w, t.h)
+		bar.Position = UDim2.fromOffset(t.x, t.y)
+		bar.BackgroundColor3 = Theme.Accent
+		bar.BorderSizePixel = 0
+		bar.Parent = holder
+		Instance.new("UICorner", bar).CornerRadius = UDim.new(1, 0)
+	end
 
 	local centerDot = Instance.new("Frame")
 	centerDot.AnchorPoint = Vector2.new(0.5, 0.5)
-	centerDot.Size = UDim2.fromOffset(3.6, 3.6)
+	centerDot.Size = UDim2.fromOffset(4, 4)
 	centerDot.Position = UDim2.fromOffset(8, 8)
 	centerDot.BackgroundColor3 = Theme.Accent
 	centerDot.BorderSizePixel = 0
-	centerDot.ZIndex = 2
 	centerDot.Parent = holder
 	Instance.new("UICorner", centerDot).CornerRadius = UDim.new(1, 0)
 
@@ -1664,27 +1692,32 @@ local function createVisualsModule(ctx)
 end
 
 -- ==========================================
--- COMBAT TAB STATE & MULTI-GAME SILENT AIM HELPERS
+-- COMBAT TAB STATE & HELPERS (AIMBOT, SILENT AIM, AIMLOCK, VISIBLE CHECK, TARGET PARTS, DISTANCE, SMOOTHNESS)
 -- ==========================================
-local AimbotEnabled = false
-local AimlockEnabled = false
-local VisibleCheckEnabled = false
-local TargetPartMode = "Head"
-local MaxAimDistance = 500
-local AimSmoothness = 1.0
-
+local Aimbot = false
 local SilentAim = false
+local AimlockEnabled = false
+local VisibleCheck = true
+local TargetPartMode = "Head" -- "Head", "Torso", "HumanoidRootPart"
+local MaxAimDistance = 500
+local AimSmoothness = 0.25 -- 0.05 (very smooth) to 1.00 (instant)
 local SilentHitChance = 100
 local AimFOV = 150
 local RainbowFOV = false
 local BulletSpeed = 2500
 local Prediction = true
 local SilentTargetPos = nil
-local SilentTargetPart = nil
+local LockedPlayer = nil
 local cachedChar = LocalPlayer.Character
 
 LocalPlayer.CharacterAdded:Connect(function(char)
 	cachedChar = char
+end)
+
+Players.PlayerRemoving:Connect(function(pObj)
+	if LockedPlayer == pObj then
+		LockedPlayer = nil
+	end
 end)
 
 local FovGui = Instance.new("ScreenGui")
@@ -1731,15 +1764,28 @@ end
 
 local sharedRayParams = RaycastParams.new()
 sharedRayParams.FilterType = Enum.RaycastFilterType.Exclude
+sharedRayParams.IgnoreWater = true
 
-local function isPartVisible(position, character)
-	if not VisibleCheckEnabled then
+local function getOriginPosition()
+	local currentChar = LocalPlayer.Character or cachedChar
+	local root = currentChar and currentChar:FindFirstChild("HumanoidRootPart")
+	if root then
+		return root.Position
+	end
+	local cam = workspace.CurrentCamera
+	return cam and cam.CFrame.Position or Vector3.zero
+end
+
+local function WallCheck(position, character)
+	if not VisibleCheck then
 		return true
 	end
 	local cam = workspace.CurrentCamera
 	if not cam then return true end
 	local origin = cam.CFrame.Position
 	local direction = position - origin
+	if direction.Magnitude < 0.01 then return true end
+
 	local currentChar = LocalPlayer.Character or cachedChar
 	sharedRayParams.FilterDescendantsInstances = currentChar and { currentChar } or {}
 	local ray = workspace:Raycast(origin, direction, sharedRayParams)
@@ -1749,140 +1795,138 @@ local function isPartVisible(position, character)
 	return true
 end
 
-local function resolveTargetPart(char)
-	if not char then return nil end
+local function resolveTargetPart(character)
+	if not character then return nil end
 	if TargetPartMode == "Head" then
-		return char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart")
+		return character:FindFirstChild("Head")
+			or character:FindFirstChild("UpperTorso")
+			or character:FindFirstChild("Torso")
+			or character:FindFirstChild("HumanoidRootPart")
 	elseif TargetPartMode == "Torso" then
-		return char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso") or char:FindFirstChild("HumanoidRootPart")
-	elseif TargetPartMode == "HRP" then
-		return char:FindFirstChild("HumanoidRootPart")
-	elseif TargetPartMode == "Random" then
-		local candidates = {}
-		for _, partName in ipairs({ "Head", "UpperTorso", "Torso", "HumanoidRootPart" }) do
-			local p = char:FindFirstChild(partName)
-			if p and p:IsA("BasePart") then
-				table.insert(candidates, p)
-			end
-		end
-		if #candidates > 0 then
-			return candidates[math.random(1, #candidates)]
-		end
+		return character:FindFirstChild("UpperTorso")
+			or character:FindFirstChild("Torso")
+			or character:FindFirstChild("HumanoidRootPart")
+			or character:FindFirstChild("Head")
+	else
+		return character:FindFirstChild("HumanoidRootPart")
+			or character:FindFirstChild("UpperTorso")
+			or character:FindFirstChild("Torso")
+			or character:FindFirstChild("Head")
 	end
-	return char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart")
 end
 
-local function computePartAimPosition(part)
-	if not part then return nil end
-	local cam = workspace.CurrentCamera
-	local aimPosition = part.Position
+local function computePredictedPosition(targetPart, cam)
+	if not targetPart then return nil end
+	local aimPosition = targetPart.Position
 	if Prediction and cam then
-		local velocity = part.AssemblyLinearVelocity
-		local distance = (cam.CFrame.Position - part.Position).Magnitude
-		local time = distance / math.max(BulletSpeed, 1)
-		aimPosition = part.Position + (velocity * time)
+		local velocity = targetPart.AssemblyLinearVelocity
+		local distance = (cam.CFrame.Position - targetPart.Position).Magnitude
+		local travelTime = distance / math.max(BulletSpeed, 1)
+		aimPosition = targetPart.Position + (velocity * travelTime)
 	end
 	return aimPosition
 end
 
-local function isTargetCandidateValid(pObj, screenCenter, ignoreFov)
+local function isPlayerTargetValid(pObj, screenCenter, originPos, ignoreFov)
 	if not pObj or pObj == LocalPlayer or not pObj.Character then
-		return nil, nil
-	end
-	local cam = workspace.CurrentCamera
-	if not cam then
-		return nil, nil
+		return false, nil, math.huge
 	end
 
 	local char = pObj.Character
 	local hum = char:FindFirstChildOfClass("Humanoid")
 	local part = resolveTargetPart(char)
-	if not (part and part:IsA("BasePart") and hum and hum.Health > 0) then
-		return nil, nil
+	if not part or not hum or hum.Health <= 0 then
+		return false, nil, math.huge
 	end
 
-	local studsDist = (cam.CFrame.Position - part.Position).Magnitude
-	if studsDist > MaxAimDistance then
-		return nil, nil
+	local worldDist = (part.Position - originPos).Magnitude
+	if worldDist > MaxAimDistance then
+		return false, nil, math.huge
+	end
+
+	local cam = workspace.CurrentCamera
+	if not cam then
+		return false, nil, math.huge
 	end
 
 	local pos, visible = cam:WorldToViewportPoint(part.Position)
-	if not (visible and pos.Z > 0) then
-		return nil, nil
+	if not visible or pos.Z <= 0 then
+		return false, nil, math.huge
+	end
+
+	if not WallCheck(part.Position, char) then
+		return false, nil, math.huge
 	end
 
 	local screenDist = (Vector2.new(pos.X, pos.Y) - screenCenter).Magnitude
 	if (not ignoreFov) and screenDist > AimFOV then
-		return nil, nil
+		return false, nil, math.huge
 	end
 
-	if not isPartVisible(part.Position, char) then
-		return nil, nil
-	end
-
-	return part, screenDist
+	return true, part, screenDist
 end
 
 local function getClosestTarget(screenCenter)
+	local cam = workspace.CurrentCamera
+	if not cam then return nil end
+
+	local originPos = getOriginPosition()
+
+	if AimlockEnabled then
+		if LockedPlayer then
+			local valid, lockedPart = isPlayerTargetValid(LockedPlayer, screenCenter, originPos, true)
+			if valid and lockedPart then
+				return computePredictedPosition(lockedPart, cam)
+			end
+			LockedPlayer = nil
+		end
+
+		local bestPlayer = nil
+		local bestPart = nil
+		local shortestScreen = AimFOV
+
+		for _, pObj in ipairs(Players:GetPlayers()) do
+			local ok, part, screenDist = isPlayerTargetValid(pObj, screenCenter, originPos, false)
+			if ok and part and screenDist < shortestScreen then
+				shortestScreen = screenDist
+				bestPlayer = pObj
+				bestPart = part
+			end
+		end
+
+		if bestPlayer and bestPart then
+			LockedPlayer = bestPlayer
+			return computePredictedPosition(bestPart, cam)
+		end
+		return nil
+	end
+
+	LockedPlayer = nil
 	local closestPart = nil
-	local shortestScreenDist = AimFOV
+	local shortestDistance = AimFOV
 
 	for _, pObj in ipairs(Players:GetPlayers()) do
-		local part, screenDist = isTargetCandidateValid(pObj, screenCenter, false)
-		if part and screenDist and screenDist < shortestScreenDist then
-			shortestScreenDist = screenDist
+		local ok, part, screenDist = isPlayerTargetValid(pObj, screenCenter, originPos, false)
+		if ok and part and screenDist < shortestDistance then
+			shortestDistance = screenDist
 			closestPart = part
 		end
 	end
 
-	if not closestPart then
-		return nil, nil
-	end
-
-	return computePartAimPosition(closestPart), closestPart
+	if not closestPart then return nil end
+	return computePredictedPosition(closestPart, cam)
 end
 
-local lockedPlayer = nil
-
-local function getLockedTargetPosition(screenCenter)
-	if lockedPlayer then
-		local part = isTargetCandidateValid(lockedPlayer, screenCenter, true)
-		if part then
-			return computePartAimPosition(part)
-		end
-		lockedPlayer = nil
-	end
-
-	local bestPlayer = nil
-	local shortestScreenDist = math.huge
-	for _, pObj in ipairs(Players:GetPlayers()) do
-		local part, screenDist = isTargetCandidateValid(pObj, screenCenter, false)
-		if part and screenDist and screenDist < shortestScreenDist then
-			shortestScreenDist = screenDist
-			bestPlayer = pObj
-		end
-	end
-
-	if bestPlayer then
-		lockedPlayer = bestPlayer
-		local part = isTargetCandidateValid(lockedPlayer, screenCenter, true)
-		if part then
-			return computePartAimPosition(part)
-		end
-	end
-
-	return nil
-end
-
-local function applyCameraAim(cam, targetPos, dt)
-	if not (cam and targetPos) then return end
-	local desiredCFrame = CFrame.new(cam.CFrame.Position, targetPos)
-	local smoothFactor = math.clamp(AimSmoothness, 0.05, 1.0)
+local function applySmoothedCameraAim(cam, targetPos, dt)
+	if not cam or not targetPos then return end
+	local currentCF = cam.CFrame
+	local desiredCF = CFrame.lookAt(currentCF.Position, targetPos)
+	local smoothFactor = math.clamp(AimSmoothness, 0.01, 1)
 	if smoothFactor >= 0.999 then
-		cam.CFrame = desiredCFrame
+		cam.CFrame = desiredCF
 	else
-		local alpha = 1 - math.exp(-smoothFactor * 14 * math.max(dt or 0.016, 0.001))
-		cam.CFrame = cam.CFrame:Lerp(desiredCFrame, math.clamp(alpha, 0, 1))
+		local frameAlpha = 1 - ((1 - smoothFactor) ^ math.clamp((dt or (1 / 60)) * 60, 0.25, 4))
+		cam.CFrame = currentCF:Lerp(desiredCF, math.clamp(frameAlpha, 0.01, 1))
 	end
 end
 
@@ -1893,96 +1937,8 @@ local function rollSilentHitChance()
 end
 
 -- ==========================================
--- MULTI-GAME SILENT AIM (NAMECALL + RAY/MOUSE/HIT-REMOTE ADAPTERS)
+-- SILENT AIM METAMETHOD HOOK
 -- ==========================================
-local function isAimRemoteEvent(obj)
-	if not (obj and typeof(obj) == "Instance" and obj:IsA("RemoteEvent")) then
-		return false
-	end
-	local nameLower = string.lower(obj.Name)
-	local keywords = {
-		"shoot", "fire", "hit", "damage", "bullet", "gun", "weapon",
-		"attack", "projectile", "raycast", "knife", "knifethrown", "cast"
-	}
-	for _, kw in ipairs(keywords) do
-		if string.find(nameLower, kw, 1, true) then
-			return true
-		end
-	end
-	return false
-end
-
-local function transformSilentArg(val, originOverride, targetPos, targetPart)
-	local t = typeof(val)
-	if t == "Vector3" then
-		if originOverride then
-			local delta = targetPos - originOverride
-			if delta.Magnitude > 0.001 then
-				local dist = math.max(val.Magnitude, 1)
-				return delta.Unit * dist
-			end
-		end
-		return targetPos
-	elseif t == "CFrame" then
-		local delta = targetPos - val.Position
-		if delta.Magnitude > 0.001 then
-			return CFrame.lookAt(val.Position, targetPos)
-		end
-		return CFrame.new(targetPos)
-	elseif t == "Ray" then
-		local delta = targetPos - val.Origin
-		if delta.Magnitude > 0.001 then
-			local dist = math.max(val.Direction.Magnitude, 1)
-			return Ray.new(val.Origin, delta.Unit * dist)
-		end
-	elseif t == "BasePart" then
-		if targetPart and targetPart:IsA("BasePart") and targetPart.Parent then
-			return targetPart
-		end
-	elseif t == "table" then
-		local mutated = false
-		local copy = table.clone(val)
-		for k, v in pairs(copy) do
-			local nextV = transformSilentArg(v, nil, targetPos, targetPart)
-			if nextV ~= v then
-				copy[k] = nextV
-				mutated = true
-			end
-		end
-		if mutated then
-			return copy
-		end
-	end
-	return val
-end
-
-local function redirectRemoteArgs(args, targetPos, targetPart)
-	local changed = false
-	local originCandidate = nil
-	for _, a in ipairs(args) do
-		if typeof(a) == "Vector3" then
-			originCandidate = a
-			break
-		elseif typeof(a) == "CFrame" then
-			originCandidate = a.Position
-			break
-		elseif typeof(a) == "Ray" then
-			originCandidate = a.Origin
-			break
-		end
-	end
-
-	for i = 1, #args do
-		local current = args[i]
-		local updated = transformSilentArg(current, originCandidate, targetPos, targetPart)
-		if updated ~= current then
-			args[i] = updated
-			changed = true
-		end
-	end
-	return changed
-end
-
 do
 	local hookFn = (typeof(hookmetamethod) == "function") and hookmetamethod or nil
 	local getNamecallMethodFn = (typeof(getnamecallmethod) == "function") and getnamecallmethod or nil
@@ -1996,48 +1952,24 @@ do
 					return oldNamecall(self, ...)
 				end
 
-				if (not scriptUnloaded) and SilentAim and SilentTargetPos and rollSilentHitChance() then
+				if (not scriptUnloaded) and SilentAim and SilentTargetPos and self == workspace and rollSilentHitChance() then
 					local method = getNamecallMethodFn()
 					local args = { ... }
 
-					if self == workspace then
-						if method == "Raycast" and typeof(args[1]) == "Vector3" and typeof(args[2]) == "Vector3" then
-							local origin = args[1]
-							local dist = args[2].Magnitude
-							local delta = SilentTargetPos - origin
-							if delta.Magnitude > 0.001 then
-								args[2] = delta.Unit * math.max(dist, 1)
-								return oldNamecall(self, table.unpack(args))
-							end
-						elseif (method == "FindPartOnRay" or method == "FindPartOnRayWithIgnoreList" or method == "FindPartOnRayWithWhitelist")
-							and typeof(args[1]) == "Ray"
-						then
-							local rayObj = args[1]
-							local dist = rayObj.Direction.Magnitude
-							local delta = SilentTargetPos - rayObj.Origin
-							if delta.Magnitude > 0.001 then
-								args[1] = Ray.new(rayObj.Origin, delta.Unit * math.max(dist, 1))
-								return oldNamecall(self, table.unpack(args))
-							end
-						elseif method == "Spherecast" and typeof(args[1]) == "Vector3" and typeof(args[3]) == "Vector3" then
-							local origin = args[1]
-							local dist = args[3].Magnitude
-							local delta = SilentTargetPos - origin
-							if delta.Magnitude > 0.001 then
-								args[3] = delta.Unit * math.max(dist, 1)
-								return oldNamecall(self, table.unpack(args))
-							end
-						elseif method == "Blockcast" and typeof(args[1]) == "CFrame" and typeof(args[3]) == "Vector3" then
-							local cf = args[1]
-							local dist = args[3].Magnitude
-							local delta = SilentTargetPos - cf.Position
-							if delta.Magnitude > 0.001 then
-								args[3] = delta.Unit * math.max(dist, 1)
-								return oldNamecall(self, table.unpack(args))
-							end
+					if method == "Raycast" and typeof(args[1]) == "Vector3" and typeof(args[2]) == "Vector3" then
+						local origin = args[1]
+						local dist = args[2].Magnitude
+						local delta = SilentTargetPos - origin
+						if delta.Magnitude > 0.001 then
+							args[2] = delta.Unit * math.max(dist, 1)
+							return oldNamecall(self, table.unpack(args))
 						end
-					elseif method == "FireServer" and isAimRemoteEvent(self) then
-						if redirectRemoteArgs(args, SilentTargetPos, SilentTargetPart) then
+					elseif (method == "FindPartOnRay" or method == "FindPartOnRayWithIgnoreList") and typeof(args[1]) == "Ray" then
+						local rayObj = args[1]
+						local dist = rayObj.Direction.Magnitude
+						local delta = SilentTargetPos - rayObj.Origin
+						if delta.Magnitude > 0.001 then
+							args[1] = Ray.new(rayObj.Origin, delta.Unit * math.max(dist, 1))
 							return oldNamecall(self, table.unpack(args))
 						end
 					end
@@ -2045,74 +1977,6 @@ do
 
 				return oldNamecall(self, ...)
 			end)
-		end)
-	end
-
-	local mouse = LocalPlayer:GetMouse()
-	local newIndexFn = (typeof(newindex) == "function") and newindex or nil
-	local indexFn = (typeof(index) == "function") and index or nil
-	if hookFn and mouse then
-		pcall(function()
-			local oldIndex
-			oldIndex = hookFn(mouse, "__index", function(self, key)
-				if (not checkCallerFn or not checkCallerFn())
-					and (not scriptUnloaded)
-					and SilentAim
-					and SilentTargetPos
-					and self == mouse
-					and rollSilentHitChance()
-				then
-					if key == "Hit" then
-						return CFrame.new(SilentTargetPos)
-					elseif key == "Target" and SilentTargetPart and SilentTargetPart.Parent then
-						return SilentTargetPart
-					elseif key == "UnitRay" then
-						local cam = workspace.CurrentCamera
-						if cam then
-							local origin = cam.CFrame.Position
-							local dir = SilentTargetPos - origin
-							if dir.Magnitude > 0.001 then
-								return Ray.new(origin, dir.Unit)
-							end
-						end
-					end
-				end
-				return oldIndex(self, key)
-			end)
-		end)
-	elseif indexFn and newIndexFn then
-		pcall(function()
-			local mt = getrawmetatable(mouse)
-			if mt and not isreadonly(mt) then
-				local oldIdx = mt.__index
-				setreadonly(mt, false)
-				mt.__index = function(self, key)
-					if (not checkCallerFn or not checkCallerFn())
-						and (not scriptUnloaded)
-						and SilentAim
-						and SilentTargetPos
-						and self == mouse
-						and rollSilentHitChance()
-					then
-						if key == "Hit" then
-							return CFrame.new(SilentTargetPos)
-						elseif key == "Target" and SilentTargetPart and SilentTargetPart.Parent then
-							return SilentTargetPart
-						elseif key == "UnitRay" then
-							local cam = workspace.CurrentCamera
-							if cam then
-								local origin = cam.CFrame.Position
-								local dir = SilentTargetPos - origin
-								if dir.Magnitude > 0.001 then
-									return Ray.new(origin, dir.Unit)
-								end
-							end
-						end
-					end
-					return oldIdx(self, key)
-				end
-				setreadonly(mt, true)
-			end
 		end)
 	end
 end
@@ -2233,8 +2097,8 @@ local function applyAntiFlingStep(char, hum)
 	if hum and hum.Health > 0 then
 		hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
 		hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
-		local hState = hum:GetState()
-		if hState == Enum.HumanoidStateType.FallingDown or hState == Enum.HumanoidStateType.Ragdoll then
+		local state = hum:GetState()
+		if state == Enum.HumanoidStateType.FallingDown or state == Enum.HumanoidStateType.Ragdoll then
 			hum:ChangeState(Enum.HumanoidStateType.GettingUp)
 		end
 	end
@@ -2320,60 +2184,55 @@ local Visuals = createVisualsModule({
 local CombatLeft, CombatRight = CreatePageColumns(CombatPage)
 
 local function refreshFovVisibility()
-	local showFov = AimbotEnabled or AimlockEnabled or SilentAim
+	local showFov = Aimbot or SilentAim or AimlockEnabled
 	Circle.Visible = showFov
 	GlowCircle.Visible = showFov
 end
 
-AddSectionHeader(CombatLeft, "Aimbot")
-AddToggle(CombatLeft, "Enabled", false, function(v)
-	AimbotEnabled = v
-	if not AimbotEnabled then
-		lockedPlayer = nil
-	end
+AddSectionHeader(CombatLeft, "Targeting")
+AddToggle(CombatLeft, "Aimbot", false, function(v)
+	Aimbot = v
 	refreshFovVisibility()
 end)
 
 AddToggle(CombatLeft, "Aimlock", false, function(v)
 	AimlockEnabled = v
 	if not AimlockEnabled then
-		lockedPlayer = nil
+		LockedPlayer = nil
 	end
 	refreshFovVisibility()
 end)
 
-AddToggle(CombatLeft, "Visible Check", false, function(v)
-	VisibleCheckEnabled = v
-end)
-
-AddDropdown(CombatLeft, "Target parts", { "Head", "Torso", "HRP", "Random" }, "Head", function(opt)
-	TargetPartMode = opt
-end)
-
-AddSlider(CombatLeft, "Distance", 25, 2000, 500, 0, "m", function(v)
-	MaxAimDistance = v
-end)
-
-AddSlider(CombatLeft, "Smoothness", 0.05, 1.0, 1.0, 2, nil, function(v)
-	AimSmoothness = v
-end)
-
-AddSectionHeader(CombatRight, "Silent Aim & FOV")
-AddToggle(CombatRight, "Silent Aim", false, function(v)
+AddToggle(CombatLeft, "Silent Aim", false, function(v)
 	SilentAim = v
-	if not SilentAim then
-		SilentTargetPos = nil
-		SilentTargetPart = nil
-	end
+	if not SilentAim then SilentTargetPos = nil end
 	refreshFovVisibility()
 end)
 
-AddSlider(CombatRight, "Hit Chance", 0, 100, 100, 0, "%", function(v)
+AddToggle(CombatLeft, "Visible Check", true, function(v)
+	VisibleCheck = v
+end)
+
+AddDropdown(CombatLeft, "Target Parts", { "Head", "Torso", "HumanoidRootPart" }, "Head", function(opt)
+	TargetPartMode = opt
+	LockedPlayer = nil
+end)
+
+AddSlider(CombatLeft, "Hit Chance", 0, 100, 100, 0, "%", function(v)
 	SilentHitChance = v
 end)
 
+AddSectionHeader(CombatRight, "FOV & Tuning")
 AddSlider(CombatRight, "Aim FOV", 50, 500, 150, 0, "px", function(v)
 	AimFOV = v
+end)
+
+AddSlider(CombatRight, "Distance", 50, 2000, 500, 0, "m", function(v)
+	MaxAimDistance = v
+end)
+
+AddSlider(CombatRight, "Smoothness", 5, 100, 25, 0, "%", function(v)
+	AimSmoothness = math.clamp(v / 100, 0.05, 1)
 end)
 
 AddToggle(CombatRight, "Rainbow FOV", false, function(v)
@@ -2492,7 +2351,7 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 	local screenCenter = cam and Vector2.new(cam.ViewportSize.X * 0.5, cam.ViewportSize.Y * 0.5)
 		or UserInputService:GetMouseLocation()
 
-	local showFov = AimbotEnabled or AimlockEnabled or SilentAim
+	local showFov = Aimbot or SilentAim or AimlockEnabled
 	Circle.Visible = showFov
 	GlowCircle.Visible = showFov
 
@@ -2513,43 +2372,21 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 
-	local closestPos, closestPart = nil, nil
-	if AimbotEnabled or SilentAim then
-		closestPos, closestPart = getClosestTarget(screenCenter)
-	end
-
-	if SilentAim then
-		SilentTargetPos = closestPos
-		SilentTargetPart = closestPart
+	if Aimbot or SilentAim or AimlockEnabled then
+		local targetPos = getClosestTarget(screenCenter)
+		SilentTargetPos = SilentAim and targetPos or nil
+		if (Aimbot or AimlockEnabled) and targetPos and cam then
+			applySmoothedCameraAim(cam, targetPos, dt)
+		end
 	else
+		LockedPlayer = nil
 		SilentTargetPos = nil
-		SilentTargetPart = nil
-	end
-
-	if AimbotEnabled and AimlockEnabled then
-		local lockPos = getLockedTargetPosition(screenCenter)
-		if lockPos and cam then
-			applyCameraAim(cam, lockPos, dt)
-		end
-	elseif AimbotEnabled then
-		lockedPlayer = nil
-		if closestPos and cam then
-			applyCameraAim(cam, closestPos, dt)
-		end
-	else
-		lockedPlayer = nil
 	end
 end))
 
 ScreenGui.Destroying:Connect(function()
 	scriptUnloaded = true
-	SilentTargetPos = nil
-	SilentTargetPart = nil
-	if discordCopiedResetTask then
-		pcall(function() task.cancel(discordCopiedResetTask) end)
-		discordCopiedResetTask = nil
-	end
-	lockedPlayer = nil
+	LockedPlayer = nil
 	setAntiFling(false)
 	restoreMovementDefaults()
 	for _, conn in ipairs(trackedConnections) do
