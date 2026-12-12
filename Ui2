@@ -4,8 +4,8 @@ local UserInputService = game:GetService("UserInputService")
 local CoreGui = game:GetService("CoreGui")
 
 local TargetGui = (gethui and gethui()) or CoreGui
-if TargetGui:FindFirstChild("KerrUI") then
-	TargetGui.KerrUI:Destroy()
+if TargetGui:FindFirstChild("KerrHubUI") then
+	TargetGui.KerrHubUI:Destroy()
 end
 
 local Theme = {
@@ -20,7 +20,7 @@ local Theme = {
 }
 
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "KerrUI"
+ScreenGui.Name = "KerrHubUI"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.Parent = TargetGui
@@ -44,9 +44,9 @@ OpenBtn.Name = "ToggleBtn"
 OpenBtn.Size = UDim2.new(0, 44, 0, 44)
 OpenBtn.Position = UDim2.new(0, 18, 0.5, -22)
 OpenBtn.BackgroundColor3 = Theme.SidebarBg
-OpenBtn.Text = "K"
+OpenBtn.Text = "KH"
 OpenBtn.Font = Enum.Font.GothamBlack
-OpenBtn.TextSize = 20
+OpenBtn.TextSize = 17
 OpenBtn.TextColor3 = Theme.TextPrimary
 OpenBtn.Parent = ScreenGui
 
@@ -117,9 +117,9 @@ SidebarDivider.Parent = Sidebar
 local BrandTitle = Instance.new("TextLabel")
 BrandTitle.Size = UDim2.new(1, 0, 0, 62)
 BrandTitle.BackgroundTransparency = 1
-BrandTitle.Text = "KERR"
+BrandTitle.Text = "KERR HUB"
 BrandTitle.Font = Enum.Font.GothamBlack
-BrandTitle.TextSize = 23
+BrandTitle.TextSize = 20
 BrandTitle.TextColor3 = Theme.TextPrimary
 BrandTitle.Parent = Sidebar
 
@@ -156,7 +156,7 @@ TopBar.BackgroundTransparency = 1
 TopBar.Parent = RightContainer
 
 local SubTabLabel = Instance.new("TextLabel")
-SubTabLabel.Size = UDim2.new(0, 140, 1, 0)
+SubTabLabel.Size = UDim2.new(0, 160, 1, 0)
 SubTabLabel.Position = UDim2.new(0, 18, 0, 0)
 SubTabLabel.BackgroundTransparency = 1
 SubTabLabel.Text = "General"
@@ -229,7 +229,8 @@ local function CreatePageColumns(page)
 	return LeftCol, RightCol
 end
 
-local function AddTab(name, iconText, subHeaderText)
+-- Tab builder supporting optional sprite-sheet / image icon or text symbol
+local function AddTab(name, iconSpec, subHeaderText)
 	local Btn = Instance.new("TextButton")
 	Btn.Size = UDim2.new(1, 0, 0, 30)
 	Btn.BackgroundTransparency = 1
@@ -237,16 +238,36 @@ local function AddTab(name, iconText, subHeaderText)
 	Btn.AutoButtonColor = false
 	Btn.Parent = TabList
 
-	local Icon = Instance.new("TextLabel")
-	Icon.Size = UDim2.new(0, 20, 1, 0)
-	Icon.Position = UDim2.new(0, 0, 0, 0)
-	Icon.BackgroundTransparency = 1
-	Icon.Text = iconText
-	Icon.Font = Enum.Font.GothamBold
-	Icon.TextSize = 13
-	Icon.TextColor3 = Theme.Accent
-	Icon.TextXAlignment = Enum.TextXAlignment.Center
-	Icon.Parent = Btn
+	local IconVisual
+	if type(iconSpec) == "table" and type(iconSpec.Image) == "string" and iconSpec.Image ~= "" then
+		local Img = Instance.new("ImageLabel")
+		Img.Size = UDim2.new(0, 16, 0, 16)
+		Img.Position = UDim2.new(0, 2, 0.5, -8)
+		Img.BackgroundTransparency = 1
+		Img.Image = iconSpec.Image
+		Img.ImageColor3 = Theme.Accent
+		Img.ScaleType = Enum.ScaleType.Fit
+		if iconSpec.RectSize then
+			Img.ImageRectSize = iconSpec.RectSize
+		end
+		if iconSpec.RectOffset then
+			Img.ImageRectOffset = iconSpec.RectOffset
+		end
+		Img.Parent = Btn
+		IconVisual = Img
+	else
+		local Txt = Instance.new("TextLabel")
+		Txt.Size = UDim2.new(0, 20, 1, 0)
+		Txt.Position = UDim2.new(0, 0, 0, 0)
+		Txt.BackgroundTransparency = 1
+		Txt.Text = (type(iconSpec) == "table" and tostring(iconSpec.Fallback or "?")) or tostring(iconSpec or "?")
+		Txt.Font = Enum.Font.GothamBold
+		Txt.TextSize = 13
+		Txt.TextColor3 = Theme.Accent
+		Txt.TextXAlignment = Enum.TextXAlignment.Center
+		Txt.Parent = Btn
+		IconVisual = Txt
+	end
 
 	local Label = Instance.new("TextLabel")
 	Label.Size = UDim2.new(1, -24, 1, 0)
@@ -269,7 +290,7 @@ local function AddTab(name, iconText, subHeaderText)
 	local TabData = {
 		Button = Btn,
 		Label = Label,
-		Icon = Icon,
+		Icon = IconVisual,
 		Page = Page,
 		SubHeader = subHeaderText or "General",
 	}
@@ -306,6 +327,55 @@ local function AddDivider(parent)
 	Line.BackgroundColor3 = Theme.Border
 	Line.BorderSizePixel = 0
 	Line.Parent = parent
+end
+
+local function AddActionButton(parent, labelText, buttonText, callback)
+	local Row = Instance.new("Frame")
+	Row.Size = UDim2.new(1, -6, 0, 28)
+	Row.BackgroundTransparency = 1
+	Row.Parent = parent
+
+	local Title = Instance.new("TextLabel")
+	Title.Size = UDim2.new(1, -112, 1, 0)
+	Title.Position = UDim2.new(0, 10, 0, 0)
+	Title.BackgroundTransparency = 1
+	Title.Text = labelText
+	Title.Font = Enum.Font.GothamMedium
+	Title.TextSize = 12
+	Title.TextColor3 = Theme.TextSecondary
+	Title.TextXAlignment = Enum.TextXAlignment.Left
+	Title.TextTruncate = Enum.TextTruncate.AtEnd
+	Title.Parent = Row
+
+	local Btn = Instance.new("TextButton")
+	Btn.Size = UDim2.new(0, 98, 0, 22)
+	Btn.Position = UDim2.new(1, -102, 0.5, -11)
+	Btn.BackgroundColor3 = Theme.ElementBg
+	Btn.Text = buttonText
+	Btn.Font = Enum.Font.GothamMedium
+	Btn.TextSize = 11
+	Btn.TextColor3 = Theme.TextPrimary
+	Btn.AutoButtonColor = false
+	Btn.Parent = Row
+
+	Instance.new("UICorner", Btn).CornerRadius = UDim.new(0, 5)
+	local Stroke = Instance.new("UIStroke", Btn)
+	Stroke.Color = Theme.Border
+	Stroke.Thickness = 1
+
+	Btn.MouseButton1Click:Connect(function()
+		TweenService:Create(Btn, TweenInfo.new(0.1), { BackgroundColor3 = Theme.Accent }):Play()
+		task.delay(0.12, function()
+			if Btn and Btn.Parent then
+				TweenService:Create(Btn, TweenInfo.new(0.15), { BackgroundColor3 = Theme.ElementBg }):Play()
+			end
+		end)
+		if callback then
+			callback(Btn)
+		end
+	end)
+
+	return Btn
 end
 
 local function AddToggle(parent, text, default, callback)
@@ -674,23 +744,33 @@ local function AddColorSwatches(parent, defaultColor, callback)
 end
 
 -- ==========================================
--- SIDEBAR TABS (RENAMED)
+-- SIDEBAR TABS (WITH ROBLOX CLASS ICONS)
 -- ==========================================
+local ClassSheet = "rbxasset://textures/ClassImages.png"
+local function ClassIcon(index, fallbackChar)
+	return {
+		Image = ClassSheet,
+		RectSize = Vector2.new(16, 16),
+		RectOffset = Vector2.new(16 * index, 0),
+		Fallback = fallbackChar,
+	}
+end
+
 AddCategory("Combat")
-local CombatTabPage = AddTab("Combat", "?", "General")
-local MomentTabPage = AddTab("Moment", "O", "General")
-local TeleportTabPage = AddTab("Teleport", "+", "General")
+local CombatTabPage = AddTab("Combat", ClassIcon(62, "?"), "General")
+local MomentTabPage = AddTab("Moment", ClassIcon(75, "O"), "General")
+local TeleportTabPage = AddTab("Teleport", ClassIcon(1, "+"), "General")
 
 AddCategory("Visuals")
-local EspPage = AddTab("ESP", "*", "Visuals")
+local EspPage = AddTab("ESP", ClassIcon(14, "*"), "Visuals")
 
 AddCategory("Other")
-local MiscPage = AddTab("Misc", "^", "Miscellaneous")
-local ConfigsPage = AddTab("Configs", "@", "Configurations")
-local ExplorerPage = AddTab("Explorer", "#", "Instance Explorer")
+local MiscPage = AddTab("Misc", ClassIcon(33, "^"), "Miscellaneous")
+local ConfigsPage = AddTab("Configs", ClassIcon(76, "@"), "Configurations")
+local ExplorerPage = AddTab("Explorer", ClassIcon(17, "#"), "Explorer")
 
 -- ==========================================
--- COMBAT PAGE (FORMER AIMBOT)
+-- COMBAT PAGE (CLEAN UI)
 -- ==========================================
 local CombatLeft, CombatRight = CreatePageColumns(CombatTabPage)
 
@@ -715,13 +795,12 @@ AddSlider(CombatRight, "Smoothness", 0.00, 1.00, 0.00, 2)
 AddSlider(CombatRight, "Range", 10, 1000, 100, 0)
 
 -- ==========================================
--- REMAINING TABS (UI LAYOUT ONLY)
+-- MOMENT, TELEPORT, ESP, MISC, CONFIGS
 -- ==========================================
 local MomentLeft, MomentRight = CreatePageColumns(MomentTabPage)
 AddSectionHeader(MomentLeft, "Moment Settings")
 AddToggle(MomentLeft, "Option 1", false)
 AddToggle(MomentLeft, "Option 2", false)
-AddToggle(MomentLeft, "Option 3", false)
 AddSectionHeader(MomentRight, "Timing")
 AddKeybind(MomentRight, "Bind:", "Left Alt")
 AddSlider(MomentRight, "Delay", 0, 500, 50, 0)
@@ -730,20 +809,16 @@ local TeleportLeft, TeleportRight = CreatePageColumns(TeleportTabPage)
 AddSectionHeader(TeleportLeft, "Teleport Settings")
 AddToggle(TeleportLeft, "Option 1", false)
 AddToggle(TeleportLeft, "Option 2", false)
-AddToggle(TeleportLeft, "Option 3", false)
 AddSectionHeader(TeleportRight, "Options")
 AddSlider(TeleportRight, "Chance", 0, 100, 100, 0)
 AddSlider(TeleportRight, "Radius", 10, 600, 180, 0)
-AddDropdown(TeleportRight, "Mode", { "Option 1", "Option 2", "Option 3" }, "Option 1")
 
 local EspLeft, EspRight = CreatePageColumns(EspPage)
 AddSectionHeader(EspLeft, "Visual Options")
 AddToggle(EspLeft, "Option 1", false)
 AddToggle(EspLeft, "Option 2", false)
-AddToggle(EspLeft, "Option 3", false)
-AddToggle(EspLeft, "Option 4", false)
 AddSectionHeader(EspRight, "Visual Settings")
-AddToggle(EspRight, "Option 5", false)
+AddToggle(EspRight, "Option 3", false)
 AddSlider(EspRight, "Distance", 50, 2000, 500, 0)
 
 local MiscLeft, MiscRight = CreatePageColumns(MiscPage)
@@ -760,11 +835,29 @@ AddDropdown(CfgLeft, "Select Config", { "Default", "Profile 1", "Profile 2" }, "
 AddSectionHeader(CfgRight, "UI Settings")
 AddKeybind(CfgRight, "Menu Key:", "RightShift")
 
+-- ==========================================
+-- EXPLORER PAGE WITH GG OPTION
+-- ==========================================
+local DiscordInviteUrl = "https://discord.gg/QxRKp9wNeE"
+
 local ExpLeft, ExpRight = CreatePageColumns(ExplorerPage)
-AddSectionHeader(ExpLeft, "Workspace")
-AddToggle(ExpLeft, "Option 1", false)
-AddSectionHeader(ExpRight, "Properties")
+AddSectionHeader(ExpLeft, "GG")
+AddToggle(ExpLeft, "GG", false)
+AddActionButton(ExpLeft, "Discord Invite", "Copy Link", function(btn)
+	if setclipboard then
+		pcall(setclipboard, DiscordInviteUrl)
+	end
+	btn.Text = "Copied!"
+	task.delay(1.2, function()
+		if btn and btn.Parent then
+			btn.Text = "Copy Link"
+		end
+	end)
+end)
+
+AddSectionHeader(ExpRight, "GG Settings")
 AddToggle(ExpRight, "Option 2", false)
+AddSlider(ExpRight, "Value", 0, 100, 50, 0)
 
 if Tabs[1] then
 	Tabs[1].Page.Visible = true
