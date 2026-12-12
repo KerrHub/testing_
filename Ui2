@@ -1,5 +1,6 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local CoreGui = game:GetService("CoreGui")
@@ -23,6 +24,7 @@ local Theme = {
 
 local LOGO_URL = "https://raw.githubusercontent.com/KerrHub/Kerrhub.png/refs/heads/main/2f08b843f04c28f61a85d3f16544539e.jpg"
 local DISCORD_INVITE = "https://discord.gg/QxRKp9wNeE"
+local CLICK_SOUND_ID = "rbxassetid://15675059323"
 
 local function GetImageAsset(url, fileName)
 	if writefile and getcustomasset then
@@ -51,6 +53,24 @@ ScreenGui.Name = "KerrHubUI"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.Parent = TargetGui
+
+local ClickSoundEnabled = true
+local ClickSound = Instance.new("Sound")
+ClickSound.Name = "KerrHubClickSound"
+ClickSound.SoundId = CLICK_SOUND_ID
+ClickSound.Volume = 0.55
+ClickSound.RollOffMode = Enum.RollOffMode.Linear
+ClickSound.Parent = SoundService
+
+local function PlayClickSound(pitch)
+	if not ClickSoundEnabled or not ClickSound or not ClickSound.Parent then
+		return
+	end
+	pcall(function()
+		ClickSound.PlaybackSpeed = pitch or 1
+		ClickSound:Play()
+	end)
+end
 
 local MainFrame = Instance.new("Frame")
 MainFrame.Name = "MainFrame"
@@ -97,11 +117,13 @@ local function trackConn(conn)
 end
 
 OpenBtn.MouseButton1Click:Connect(function()
+	PlayClickSound(1.04)
 	MainFrame.Visible = not MainFrame.Visible
 end)
 
 UserInputService.InputBegan:Connect(function(input, gpe)
 	if not gpe and input.KeyCode == Enum.KeyCode.RightShift then
+		PlayClickSound(1.04)
 		MainFrame.Visible = not MainFrame.Visible
 	end
 end)
@@ -237,6 +259,7 @@ SubTabLabel.TextColor3 = Theme.TextSecondary
 SubTabLabel.TextXAlignment = Enum.TextXAlignment.Left
 SubTabLabel.Parent = TopBar
 
+-- Renders the bi-discord emblem in the top-right Discord copy button
 local function BuildDiscordIcon(parent, color)
 	local holder = Instance.new("Frame")
 	holder.Name = "DiscordIcon"
@@ -339,6 +362,7 @@ DiscordLabel.Parent = DiscordBtn
 
 local discordFeedbackToken = 0
 DiscordBtn.MouseButton1Click:Connect(function()
+	PlayClickSound(1.06)
 	discordFeedbackToken += 1
 	local currentToken = discordFeedbackToken
 
@@ -477,7 +501,7 @@ local function BuildCrosshairIcon(parent)
 	return holder
 end
 
--- Renders the bi-activity pulse icon using crisp vector segments (no raw SVG XML in Luau)
+-- Renders the bi-activity pulse icon using crisp vector segments
 local function BuildActivityIcon(parent)
 	local holder = Instance.new("Frame")
 	holder.Name = "ActivityIcon"
@@ -693,6 +717,7 @@ local function AddTab(name, iconSpec, subHeaderText)
 	}
 
 	Btn.MouseButton1Click:Connect(function()
+		PlayClickSound(0.98)
 		for _, t in ipairs(Tabs) do
 			t.Page.Visible = false
 			TweenService:Create(t.Label, TweenInfo.new(0.15), { TextColor3 = Theme.TextSecondary }):Play()
@@ -760,8 +785,11 @@ local function AddToggle(parent, text, default, callback)
 
 	Instance.new("UICorner", Knob).CornerRadius = UDim.new(1, 0)
 
-	local function SetState(val)
+	local function SetState(val, playSound)
 		State = val
+		if playSound then
+			PlayClickSound(State and 1.08 or 0.92)
+		end
 		TweenService:Create(SwitchBg, TweenInfo.new(0.18, Enum.EasingStyle.Quad), {
 			BackgroundColor3 = State and Theme.Accent or Theme.ElementBg
 		}):Play()
@@ -780,10 +808,13 @@ local function AddToggle(parent, text, default, callback)
 	end
 
 	Row.MouseButton1Click:Connect(function()
-		SetState(not State)
+		SetState(not State, true)
 	end)
 
-	return { Set = SetState, Get = function() return State end }
+	return {
+		Set = function(val) SetState(val, false) end,
+		Get = function() return State end,
+	}
 end
 
 local function AddKeybind(parent, labelText, defaultKeyName, callback)
@@ -820,6 +851,7 @@ local function AddKeybind(parent, labelText, defaultKeyName, callback)
 
 	local Listening = false
 	BindBtn.MouseButton1Click:Connect(function()
+		PlayClickSound(1.0)
 		Listening = true
 		BindBtn.Text = "..."
 	end)
@@ -829,14 +861,17 @@ local function AddKeybind(parent, labelText, defaultKeyName, callback)
 		if input.UserInputType == Enum.UserInputType.Keyboard then
 			Listening = false
 			BindBtn.Text = input.KeyCode.Name
+			PlayClickSound(1.1)
 			if callback then callback(input.KeyCode) end
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
 			Listening = false
 			BindBtn.Text = "Right Mouse"
+			PlayClickSound(1.1)
 			if callback then callback(input.UserInputType) end
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
 			Listening = false
 			BindBtn.Text = "Left Mouse"
+			PlayClickSound(1.1)
 			if callback then callback(input.UserInputType) end
 		end
 	end)
@@ -935,6 +970,7 @@ local function AddSlider(parent, labelText, minVal, maxVal, defaultVal, decimals
 
 	Track.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			PlayClickSound(0.96)
 			Sliding = true
 			UpdateFromInput(input)
 		end
@@ -1033,6 +1069,7 @@ local function AddDropdown(parent, labelText, options, defaultOption, callback)
 		OptBtn.Parent = ListFrame
 
 		OptBtn.MouseButton1Click:Connect(function()
+			PlayClickSound(1.05)
 			Selected = opt
 			SelectedText.Text = opt
 			Open = false
@@ -1042,6 +1079,7 @@ local function AddDropdown(parent, labelText, options, defaultOption, callback)
 	end
 
 	Box.MouseButton1Click:Connect(function()
+		PlayClickSound(0.98)
 		Open = not Open
 		local targetH = Open and (30 + (#options * 24)) or 28
 		TweenService:Create(Wrapper, TweenInfo.new(0.16), { Size = UDim2.new(1, -6, 0, targetH) }):Play()
@@ -1573,13 +1611,12 @@ local function createVisualsModule(ctx)
 end
 
 -- ==========================================
--- COMBAT TAB STATE & HELPERS (AIMBOT, SILENT AIM, AIMLOCK, VISIBLE CHECK, TEAM CHECK, TARGET PARTS, DISTANCE, SMOOTHNESS)
+-- COMBAT TAB STATE & HELPERS
 -- ==========================================
 local Aimbot = false
 local SilentAim = false
 local AimlockEnabled = false
 local VisibleCheck = true
-local TeamCheck = false
 local TargetPartMode = "Head" -- "Head", "Torso", "HumanoidRootPart"
 local MaxAimDistance = 500
 local AimSmoothness = 0.25 -- 0.05 (very smooth) to 1.00 (instant)
@@ -1635,19 +1672,6 @@ local CircleStroke = Instance.new("UIStroke", Circle)
 CircleStroke.Color = Theme.Accent
 CircleStroke.Thickness = 1.5
 CircleStroke.Transparency = 0.1
-
-local function isSameTeam(pObj)
-	if not TeamCheck or not pObj then
-		return false
-	end
-	if LocalPlayer.Team ~= nil and pObj.Team ~= nil then
-		return LocalPlayer.Team == pObj.Team
-	end
-	if LocalPlayer.TeamColor ~= nil and pObj.TeamColor ~= nil then
-		return LocalPlayer.TeamColor == pObj.TeamColor
-	end
-	return false
-end
 
 local sharedRayParams = RaycastParams.new()
 sharedRayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -1716,10 +1740,6 @@ end
 
 local function isPlayerTargetValid(pObj, screenCenter, originPos, ignoreFov)
 	if not pObj or pObj == LocalPlayer or not pObj.Character then
-		return false, nil, math.huge
-	end
-
-	if isSameTeam(pObj) then
 		return false, nil, math.huge
 	end
 
@@ -1957,10 +1977,10 @@ local function applyNoclipStep(char)
 end
 
 local function restoreNoclipCollisions()
-	for part, prevCollide in pairs(noclipCollisionBackup) do
+	for part, prevCanCollide in pairs(noclipCollisionBackup) do
 		if part and part.Parent then
 			pcall(function()
-				part.CanCollide = prevCollide
+				part.CanCollide = prevCanCollide
 			end)
 		end
 		noclipCollisionBackup[part] = nil
@@ -2143,13 +2163,6 @@ AddToggle(CombatLeft, "Visible Check", true, function(v)
 	VisibleCheck = v
 end)
 
-AddToggle(CombatLeft, "Team Check", false, function(v)
-	TeamCheck = v
-	if TeamCheck and LockedPlayer and isSameTeam(LockedPlayer) then
-		LockedPlayer = nil
-	end
-end)
-
 AddDropdown(CombatLeft, "Target Parts", { "Head", "Torso", "HumanoidRootPart" }, "Head", function(opt)
 	TargetPartMode = opt
 	LockedPlayer = nil
@@ -2260,13 +2273,31 @@ AddSlider(SetLeft, "Scale", 50, 150, 100, 0, nil, function(val)
 	MainScale.Scale = val / 100
 end)
 
+AddSectionHeader(SetLeft, "Audio")
+AddToggle(SetLeft, "Click Sound", true, function(v)
+	ClickSoundEnabled = v
+end)
+
+AddSlider(SetLeft, "Click Volume", 0, 100, 55, 0, "%", function(val)
+	if ClickSound then
+		ClickSound.Volume = math.clamp(val / 100, 0, 1)
+	end
+end)
+
 AddSectionHeader(SetRight, "UI & Controls")
 AddKeybind(SetRight, "Bind:", "RightShift")
 AddDropdown(SetRight, "Profile", { "Default", "Profile 1", "Profile 2" }, "Default")
 
 -- ==========================================
--- RENDERSTEPPED LOGIC (COMBAT & MOMENT)
+-- STEPPED & RENDERSTEPPED LOGIC
 -- ==========================================
+trackConn(RunService.Stepped:Connect(function()
+	if scriptUnloaded then return end
+	if NoclipEnabled then
+		applyNoclipStep(LocalPlayer.Character)
+	end
+end))
+
 trackConn(RunService.RenderStepped:Connect(function(dt)
 	if scriptUnloaded then return end
 
@@ -2296,7 +2327,6 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 		Circle.Size = UDim2.fromOffset(diameter, diameter)
 		GlowCircle.Position = UDim2.fromOffset(screenCenter.X, screenCenter.Y)
 		GlowCircle.Size = UDim2.fromOffset(diameter, diameter)
-
 		CircleStroke.Color = Theme.Accent
 		GlowStroke.Color = Theme.Accent
 	end
@@ -2319,6 +2349,10 @@ ScreenGui.Destroying:Connect(function()
 	setNoclip(false)
 	setAntiFling(false)
 	restoreMovementDefaults()
+	if ClickSound then
+		pcall(function() ClickSound:Destroy() end)
+		ClickSound = nil
+	end
 	for _, conn in ipairs(trackedConnections) do
 		pcall(function() conn:Disconnect() end)
 	end
