@@ -299,7 +299,45 @@ local function CreatePageColumns(page)
 	return LeftCol, RightCol
 end
 
-local function AddTab(name, iconText, subHeaderText)
+-- Renders the bi-activity pulse icon using crisp vector segments (no raw SVG XML in Luau)
+local function BuildActivityIcon(parent)
+	local holder = Instance.new("Frame")
+	holder.Name = "ActivityIcon"
+	holder.Size = UDim2.new(0, 16, 0, 16)
+	holder.Position = UDim2.new(0.5, -8, 0.5, -8)
+	holder.BackgroundTransparency = 1
+	holder.Parent = parent
+
+	local segments = {
+		{ x1 = 0.03, y1 = 0.47, x2 = 0.22, y2 = 0.47 },
+		{ x1 = 0.22, y1 = 0.47, x2 = 0.38, y2 = 0.14 },
+		{ x1 = 0.38, y1 = 0.14, x2 = 0.62, y2 = 0.86 },
+		{ x1 = 0.62, y1 = 0.86, x2 = 0.75, y2 = 0.47 },
+		{ x1 = 0.75, y1 = 0.47, x2 = 0.97, y2 = 0.47 },
+	}
+
+	for _, seg in ipairs(segments) do
+		local dx = (seg.x2 - seg.x1) * 16
+		local dy = (seg.y2 - seg.y1) * 16
+		local len = math.sqrt(dx * dx + dy * dy)
+		local cx = ((seg.x1 + seg.x2) * 0.5) * 16
+		local cy = ((seg.y1 + seg.y2) * 0.5) * 16
+		local angle = math.deg(math.atan2(dy, dx))
+
+		local line = Instance.new("Frame")
+		line.AnchorPoint = Vector2.new(0.5, 0.5)
+		line.Size = UDim2.fromOffset(len, 1.6)
+		line.Position = UDim2.fromOffset(cx, cy)
+		line.Rotation = angle
+		line.BackgroundColor3 = Theme.Accent
+		line.BorderSizePixel = 0
+		line.Parent = holder
+	end
+
+	return holder
+end
+
+local function AddTab(name, iconSpec, subHeaderText)
 	local Btn = Instance.new("TextButton")
 	Btn.Size = UDim2.new(1, 0, 0, 30)
 	Btn.BackgroundTransparency = 1
@@ -307,16 +345,26 @@ local function AddTab(name, iconText, subHeaderText)
 	Btn.AutoButtonColor = false
 	Btn.Parent = TabList
 
-	local Icon = Instance.new("TextLabel")
-	Icon.Size = UDim2.new(0, 20, 1, 0)
-	Icon.Position = UDim2.new(0, 0, 0, 0)
-	Icon.BackgroundTransparency = 1
-	Icon.Text = iconText
-	Icon.Font = Enum.Font.GothamBold
-	Icon.TextSize = 13
-	Icon.TextColor3 = Theme.Accent
-	Icon.TextXAlignment = Enum.TextXAlignment.Center
-	Icon.Parent = Btn
+	local IconHolder = Instance.new("Frame")
+	IconHolder.Size = UDim2.new(0, 20, 1, 0)
+	IconHolder.Position = UDim2.new(0, 0, 0, 0)
+	IconHolder.BackgroundTransparency = 1
+	IconHolder.Parent = Btn
+
+	local Icon = nil
+	if iconSpec == "activity" then
+		BuildActivityIcon(IconHolder)
+	else
+		Icon = Instance.new("TextLabel")
+		Icon.Size = UDim2.new(1, 0, 1, 0)
+		Icon.BackgroundTransparency = 1
+		Icon.Text = tostring(iconSpec or "")
+		Icon.Font = Enum.Font.GothamBold
+		Icon.TextSize = 13
+		Icon.TextColor3 = Theme.Accent
+		Icon.TextXAlignment = Enum.TextXAlignment.Center
+		Icon.Parent = IconHolder
+	end
 
 	local Label = Instance.new("TextLabel")
 	Label.Size = UDim2.new(1, -24, 1, 0)
@@ -1504,11 +1552,83 @@ do
 end
 
 -- ==========================================
--- SIDEBAR TABS: COMBAT (?), VISUAL (×), SETTING (@)
+-- MOMENT TAB STATE & MOVEMENT LOGIC
+-- ==========================================
+local SpeedEnabled = false
+local SpeedValue = 16
+local JumpEnabled = false
+local JumpValue = 50
+local defaultWalkSpeed = 16
+local defaultJumpPower = 50
+local defaultJumpHeight = 7.2
+local capturedDefaults = false
+
+local function captureDefaultMovement(hum)
+	if not hum then return end
+	if not capturedDefaults then
+		defaultWalkSpeed = hum.WalkSpeed > 0 and hum.WalkSpeed or 16
+		defaultJumpPower = hum.JumpPower > 0 and hum.JumpPower or 50
+		defaultJumpHeight = hum.JumpHeight > 0 and hum.JumpHeight or 7.2
+		capturedDefaults = true
+	end
+end
+
+local function applyMovementToHumanoid(hum)
+	if not hum or hum.Health <= 0 then return end
+	captureDefaultMovement(hum)
+
+	if SpeedEnabled then
+		hum.WalkSpeed = SpeedValue
+	elseif hum.WalkSpeed ~= defaultWalkSpeed then
+		hum.WalkSpeed = defaultWalkSpeed
+	end
+
+	if JumpEnabled then
+		if hum.UseJumpPower then
+			hum.JumpPower = JumpValue
+		else
+			-- Convert JumpPower-scale input (16..250) cleanly to JumpHeight when UseJumpPower is false
+			hum.JumpHeight = math.clamp((JumpValue * JumpValue) / (2 * math.max(workspace.Gravity, 1)), 1, 250)
+		end
+	else
+		if hum.UseJumpPower then
+			if hum.JumpPower ~= defaultJumpPower then
+				hum.JumpPower = defaultJumpPower
+			end
+		elseif hum.JumpHeight ~= defaultJumpHeight then
+			hum.JumpHeight = defaultJumpHeight
+		end
+	end
+end
+
+local function restoreMovementDefaults()
+	local char = LocalPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum and capturedDefaults then
+		hum.WalkSpeed = defaultWalkSpeed
+		if hum.UseJumpPower then
+			hum.JumpPower = defaultJumpPower
+		else
+			hum.JumpHeight = defaultJumpHeight
+		end
+	end
+end
+
+trackConn(LocalPlayer.CharacterAdded:Connect(function(char)
+	local hum = char:WaitForChild("Humanoid", 10)
+	if hum then
+		captureDefaultMovement(hum)
+		applyMovementToHumanoid(hum)
+	end
+end))
+
+-- ==========================================
+-- SIDEBAR TABS: COMBAT (?), VISUAL (×), MOMENT (ACTIVITY), SETTING (@)
 -- ==========================================
 AddCategory("Main")
 local CombatPage = AddTab("Combat", "?", "Combat")
 local VisualPage = AddTab("Visual", "×", "Visual")
+local MomentPage = AddTab("Moment", "activity", "Moment")
 
 AddCategory("Other")
 local SettingPage = AddTab("Setting", "@", "Setting")
@@ -1592,6 +1712,53 @@ AddToggle(VisualRight, "HD Graphics", false, function(v)
 end)
 
 -- ==========================================
+-- MOMENT TAB UI CONTROLS (SPEED & JUMP)
+-- ==========================================
+local MomentLeft, MomentRight = CreatePageColumns(MomentPage)
+
+AddSectionHeader(MomentLeft, "Speed")
+AddToggle(MomentLeft, "Speed", false, function(v)
+	SpeedEnabled = v
+	local char = LocalPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		applyMovementToHumanoid(hum)
+	end
+end)
+
+AddSlider(MomentLeft, "Speed Value", 16, 150, 16, 0, nil, function(v)
+	SpeedValue = v
+	if SpeedEnabled then
+		local char = LocalPlayer.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum.WalkSpeed = SpeedValue
+		end
+	end
+end)
+
+AddSectionHeader(MomentRight, "Jump")
+AddToggle(MomentRight, "Jump", false, function(v)
+	JumpEnabled = v
+	local char = LocalPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		applyMovementToHumanoid(hum)
+	end
+end)
+
+AddSlider(MomentRight, "Jump Power", 50, 250, 50, 0, nil, function(v)
+	JumpValue = v
+	if JumpEnabled then
+		local char = LocalPlayer.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if hum then
+			applyMovementToHumanoid(hum)
+		end
+	end
+end)
+
+-- ==========================================
 -- SETTING TAB UI CONTROLS
 -- ==========================================
 local SetLeft, SetRight = CreatePageColumns(SettingPage)
@@ -1605,10 +1772,16 @@ AddKeybind(SetRight, "Bind:", "RightShift")
 AddDropdown(SetRight, "Profile", { "Default", "Profile 1", "Profile 2" }, "Default")
 
 -- ==========================================
--- COMBAT RENDERSTEPPED LOGIC
+-- RENDERSTEPPED LOGIC (COMBAT & MOMENT)
 -- ==========================================
 trackConn(RunService.RenderStepped:Connect(function()
 	if scriptUnloaded then return end
+
+	local char = LocalPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum and (SpeedEnabled or JumpEnabled) then
+		applyMovementToHumanoid(hum)
+	end
 
 	local cam = workspace.CurrentCamera
 	local screenCenter = cam and Vector2.new(cam.ViewportSize.X * 0.5, cam.ViewportSize.Y * 0.5)
@@ -1648,6 +1821,7 @@ end))
 
 ScreenGui.Destroying:Connect(function()
 	scriptUnloaded = true
+	restoreMovementDefaults()
 	for _, conn in ipairs(trackedConnections) do
 		pcall(function() conn:Disconnect() end)
 	end
