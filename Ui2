@@ -337,6 +337,122 @@ local function BuildActivityIcon(parent)
 	return holder
 end
 
+-- Renders the bi-incognito spy hat + glasses icon using UI elements in Theme.Accent
+local function BuildIncognitoIcon(parent)
+	local holder = Instance.new("Frame")
+	holder.Name = "IncognitoIcon"
+	holder.Size = UDim2.new(0, 16, 0, 16)
+	holder.Position = UDim2.new(0.5, -8, 0.5, -8)
+	holder.BackgroundTransparency = 1
+	holder.Parent = parent
+
+	local crown = Instance.new("Frame")
+	crown.AnchorPoint = Vector2.new(0.5, 0.5)
+	crown.Size = UDim2.fromOffset(7.5, 4.2)
+	crown.Position = UDim2.fromOffset(8, 3.8)
+	crown.BackgroundColor3 = Theme.Accent
+	crown.BorderSizePixel = 0
+	crown.Parent = holder
+	Instance.new("UICorner", crown).CornerRadius = UDim.new(0, 1.5)
+
+	local brim = Instance.new("Frame")
+	brim.AnchorPoint = Vector2.new(0.5, 0.5)
+	brim.Size = UDim2.fromOffset(14, 1.8)
+	brim.Position = UDim2.fromOffset(8, 6.5)
+	brim.BackgroundColor3 = Theme.Accent
+	brim.BorderSizePixel = 0
+	brim.Parent = holder
+	Instance.new("UICorner", brim).CornerRadius = UDim.new(1, 0)
+
+	local leftLens = Instance.new("Frame")
+	leftLens.AnchorPoint = Vector2.new(0.5, 0.5)
+	leftLens.Size = UDim2.fromOffset(4.2, 4.2)
+	leftLens.Position = UDim2.fromOffset(4.8, 11.2)
+	leftLens.BackgroundColor3 = Theme.Accent
+	leftLens.BorderSizePixel = 0
+	leftLens.Parent = holder
+	Instance.new("UICorner", leftLens).CornerRadius = UDim.new(1, 0)
+
+	local rightLens = Instance.new("Frame")
+	rightLens.AnchorPoint = Vector2.new(0.5, 0.5)
+	rightLens.Size = UDim2.fromOffset(4.2, 4.2)
+	rightLens.Position = UDim2.fromOffset(11.2, 11.2)
+	rightLens.BackgroundColor3 = Theme.Accent
+	rightLens.BorderSizePixel = 0
+	rightLens.Parent = holder
+	Instance.new("UICorner", rightLens).CornerRadius = UDim.new(1, 0)
+
+	local bridge = Instance.new("Frame")
+	bridge.AnchorPoint = Vector2.new(0.5, 0.5)
+	bridge.Size = UDim2.fromOffset(3.2, 1.4)
+	bridge.Position = UDim2.fromOffset(8, 11.2)
+	bridge.BackgroundColor3 = Theme.Accent
+	bridge.BorderSizePixel = 0
+	bridge.Parent = holder
+
+	local leftArm = Instance.new("Frame")
+	leftArm.AnchorPoint = Vector2.new(0.5, 0.5)
+	leftArm.Size = UDim2.fromOffset(2, 1.4)
+	leftArm.Position = UDim2.fromOffset(1.8, 10.6)
+	leftArm.BackgroundColor3 = Theme.Accent
+	leftArm.BorderSizePixel = 0
+	leftArm.Parent = holder
+
+	local rightArm = Instance.new("Frame")
+	rightArm.AnchorPoint = Vector2.new(0.5, 0.5)
+	rightArm.Size = UDim2.fromOffset(2, 1.4)
+	rightArm.Position = UDim2.fromOffset(14.2, 10.6)
+	rightArm.BackgroundColor3 = Theme.Accent
+	rightArm.BorderSizePixel = 0
+	rightArm.Parent = holder
+
+	return holder
+end
+
+-- Renders the bi-gear-fill cogwheel icon in Theme.Accent
+local function BuildGearFillIcon(parent)
+	local holder = Instance.new("Frame")
+	holder.Name = "GearFillIcon"
+	holder.Size = UDim2.new(0, 16, 0, 16)
+	holder.Position = UDim2.new(0.5, -8, 0.5, -8)
+	holder.BackgroundTransparency = 1
+	holder.Parent = parent
+
+	for i = 0, 5 do
+		local angle = i * 60
+		local tooth = Instance.new("Frame")
+		tooth.AnchorPoint = Vector2.new(0.5, 0.5)
+		tooth.Size = UDim2.fromOffset(3.2, 14.4)
+		tooth.Position = UDim2.fromOffset(8, 8)
+		tooth.Rotation = angle
+		tooth.BackgroundColor3 = Theme.Accent
+		tooth.BorderSizePixel = 0
+		tooth.Parent = holder
+		Instance.new("UICorner", tooth).CornerRadius = UDim.new(0, 1)
+	end
+
+	local outerDisc = Instance.new("Frame")
+	outerDisc.AnchorPoint = Vector2.new(0.5, 0.5)
+	outerDisc.Size = UDim2.fromOffset(10.4, 10.4)
+	outerDisc.Position = UDim2.fromOffset(8, 8)
+	outerDisc.BackgroundColor3 = Theme.Accent
+	outerDisc.BorderSizePixel = 0
+	outerDisc.Parent = holder
+	Instance.new("UICorner", outerDisc).CornerRadius = UDim.new(1, 0)
+
+	local centerHole = Instance.new("Frame")
+	centerHole.AnchorPoint = Vector2.new(0.5, 0.5)
+	centerHole.Size = UDim2.fromOffset(4.4, 4.4)
+	centerHole.Position = UDim2.fromOffset(8, 8)
+	centerHole.BackgroundColor3 = Theme.SidebarBg
+	centerHole.BorderSizePixel = 0
+	centerHole.ZIndex = 2
+	centerHole.Parent = holder
+	Instance.new("UICorner", centerHole).CornerRadius = UDim.new(1, 0)
+
+	return holder
+end
+
 local function AddTab(name, iconSpec, subHeaderText)
 	local Btn = Instance.new("TextButton")
 	Btn.Size = UDim2.new(1, 0, 0, 30)
@@ -354,6 +470,10 @@ local function AddTab(name, iconSpec, subHeaderText)
 	local Icon = nil
 	if iconSpec == "activity" then
 		BuildActivityIcon(IconHolder)
+	elseif iconSpec == "incognito" then
+		BuildIncognitoIcon(IconHolder)
+	elseif iconSpec == "gear-fill" then
+		BuildGearFillIcon(IconHolder)
 	else
 		Icon = Instance.new("TextLabel")
 		Icon.Size = UDim2.new(1, 0, 1, 0)
@@ -1552,16 +1672,22 @@ do
 end
 
 -- ==========================================
--- MOMENT TAB STATE & MOVEMENT LOGIC
+-- MOMENT TAB STATE & MOVEMENT + ANTI-FLING LOGIC
 -- ==========================================
 local SpeedEnabled = false
 local SpeedValue = 16
 local JumpEnabled = false
 local JumpValue = 50
+local AntiFlingEnabled = false
 local defaultWalkSpeed = 16
 local defaultJumpPower = 50
 local defaultJumpHeight = 7.2
 local capturedDefaults = false
+
+local MAX_SAFE_LINEAR_SPEED = 140
+local MAX_SAFE_ANGULAR_SPEED = 35
+local MAX_SAFE_PART_SPEED = 160
+local playerCollisionBackup = {}
 
 local function captureDefaultMovement(hum)
 	if not hum then return end
@@ -1587,7 +1713,6 @@ local function applyMovementToHumanoid(hum)
 		if hum.UseJumpPower then
 			hum.JumpPower = JumpValue
 		else
-			-- Convert JumpPower-scale input (16..250) cleanly to JumpHeight when UseJumpPower is false
 			hum.JumpHeight = math.clamp((JumpValue * JumpValue) / (2 * math.max(workspace.Gravity, 1)), 1, 250)
 		end
 	else
@@ -1614,24 +1739,118 @@ local function restoreMovementDefaults()
 	end
 end
 
+local function setOtherPlayerCollisions(disable)
+	for _, pObj in ipairs(Players:GetPlayers()) do
+		if pObj ~= LocalPlayer and pObj.Character then
+			for _, part in ipairs(pObj.Character:GetDescendants()) do
+				if part:IsA("BasePart") then
+					if disable then
+						if playerCollisionBackup[part] == nil then
+							playerCollisionBackup[part] = part.CanCollide
+						end
+						if part.CanCollide then
+							part.CanCollide = false
+						end
+					elseif playerCollisionBackup[part] ~= nil then
+						part.CanCollide = playerCollisionBackup[part]
+						playerCollisionBackup[part] = nil
+					end
+				end
+			end
+		end
+	end
+end
+
+local function neutralizeFlingForces(char)
+	if not char then return end
+	for _, obj in ipairs(char:GetDescendants()) do
+		if obj:IsA("BodyAngularVelocity") or obj:IsA("AngularVelocity") or obj:IsA("BodyThrust") then
+			pcall(function() obj:Destroy() end)
+		elseif obj:IsA("BodyVelocity") then
+			if obj.Velocity.Magnitude > MAX_SAFE_LINEAR_SPEED then
+				pcall(function() obj:Destroy() end)
+			end
+		elseif obj:IsA("LinearVelocity") then
+			if typeof(obj.VectorVelocity) == "Vector3" and obj.VectorVelocity.Magnitude > MAX_SAFE_LINEAR_SPEED then
+				pcall(function() obj:Destroy() end)
+			end
+		end
+	end
+end
+
+local function applyAntiFlingStep(char, hum)
+	if not AntiFlingEnabled or not char then return end
+
+	setOtherPlayerCollisions(true)
+	neutralizeFlingForces(char)
+
+	if hum and hum.Health > 0 then
+		hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+		hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
+		local state = hum:GetState()
+		if state == Enum.HumanoidStateType.FallingDown or state == Enum.HumanoidStateType.Ragdoll then
+			hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+		end
+	end
+
+	for _, part in ipairs(char:GetDescendants()) do
+		if part:IsA("BasePart") then
+			part.CustomPhysicalProperties = part.CustomPhysicalProperties
+				or PhysicalProperties.new(0.7, 0.3, 0.0, 100, 100)
+
+			local angVel = part.AssemblyAngularVelocity
+			if angVel.Magnitude > MAX_SAFE_ANGULAR_SPEED then
+				part.AssemblyAngularVelocity = Vector3.zero
+			end
+
+			local linVel = part.AssemblyLinearVelocity
+			local maxAllowed = (part.Name == "HumanoidRootPart") and MAX_SAFE_LINEAR_SPEED or MAX_SAFE_PART_SPEED
+			if linVel.Magnitude > maxAllowed then
+				local clampedMag = SpeedEnabled and math.max(SpeedValue, MAX_SAFE_LINEAR_SPEED * 0.5) or MAX_SAFE_LINEAR_SPEED * 0.5
+				part.AssemblyLinearVelocity = linVel.Unit * math.min(linVel.Magnitude, clampedMag)
+			end
+		end
+	end
+end
+
+local function setAntiFling(enabled)
+	AntiFlingEnabled = enabled and true or false
+	local char = LocalPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+
+	if AntiFlingEnabled then
+		setOtherPlayerCollisions(true)
+		applyAntiFlingStep(char, hum)
+	else
+		setOtherPlayerCollisions(false)
+		if hum and hum.Health > 0 then
+			hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true)
+			hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true)
+		end
+	end
+end
+
 trackConn(LocalPlayer.CharacterAdded:Connect(function(char)
 	local hum = char:WaitForChild("Humanoid", 10)
 	if hum then
 		captureDefaultMovement(hum)
 		applyMovementToHumanoid(hum)
+		if AntiFlingEnabled then
+			applyAntiFlingStep(char, hum)
+		end
 	end
 end))
 
 -- ==========================================
--- SIDEBAR TABS: COMBAT (?), VISUAL (×), MOMENT (ACTIVITY), SETTING (@)
+-- SIDEBAR TABS: COMBAT (?), VISUAL (INCOGNITO), MOMENT (ACTIVITY), SETTING (GEAR-FILL)
 -- ==========================================
 AddCategory("Main")
 local CombatPage = AddTab("Combat", "?", "Combat")
-local VisualPage = AddTab("Visual", "×", "Visual")
+local VisualPage = AddTab("Visual", "incognito", "Visual")
 local MomentPage = AddTab("Moment", "activity", "Moment")
 
 AddCategory("Other")
-local SettingPage = AddTab("Setting", "@", "Setting")
+local SettingPage = AddTab("Setting", "gear-fill", "Setting")
 
 -- Initialize Visuals Module
 local Visuals = createVisualsModule({
@@ -1712,7 +1931,7 @@ AddToggle(VisualRight, "HD Graphics", false, function(v)
 end)
 
 -- ==========================================
--- MOMENT TAB UI CONTROLS (SPEED & JUMP)
+-- MOMENT TAB UI CONTROLS (SPEED, JUMP & ANTI-FLING)
 -- ==========================================
 local MomentLeft, MomentRight = CreatePageColumns(MomentPage)
 
@@ -1758,6 +1977,11 @@ AddSlider(MomentRight, "Jump Power", 50, 250, 50, 0, nil, function(v)
 	end
 end)
 
+AddSectionHeader(MomentRight, "Protection")
+AddToggle(MomentRight, "Anti Fling", false, function(v)
+	setAntiFling(v)
+end)
+
 -- ==========================================
 -- SETTING TAB UI CONTROLS
 -- ==========================================
@@ -1781,6 +2005,9 @@ trackConn(RunService.RenderStepped:Connect(function()
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if hum and (SpeedEnabled or JumpEnabled) then
 		applyMovementToHumanoid(hum)
+	end
+	if AntiFlingEnabled then
+		applyAntiFlingStep(char, hum)
 	end
 
 	local cam = workspace.CurrentCamera
@@ -1821,6 +2048,7 @@ end))
 
 ScreenGui.Destroying:Connect(function()
 	scriptUnloaded = true
+	setAntiFling(false)
 	restoreMovementDefaults()
 	for _, conn in ipairs(trackedConnections) do
 		pcall(function() conn:Disconnect() end)
