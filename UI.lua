@@ -1,4 +1,4 @@
--- Kerr Hub UI Library (Auto-Icon Loader + Custom Toggle Button Logo)
+-- Kerr Hub UI Library
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -26,24 +26,6 @@ local Theme = {}
 for k, v in pairs(DefaultTheme) do
 	Theme[k] = v
 end
-
--- Built-in Icon Map (WindUI style name -> asset / rect)
-local BuiltinIcons = {
-	["home"] = { Image = "rbxassetid://3926305904", RectOffset = Vector2.new(964, 204), RectSize = Vector2.new(36, 36) },
-	["settings"] = { Image = "rbxassetid://3926307971", RectOffset = Vector2.new(324, 124), RectSize = Vector2.new(36, 36) },
-	["search"] = { Image = "rbxassetid://3926305904", RectOffset = Vector2.new(964, 324), RectSize = Vector2.new(36, 36) },
-	["user"] = { Image = "rbxassetid://3926307971", RectOffset = Vector2.new(884, 4), RectSize = Vector2.new(36, 36) },
-	["shield"] = { Image = "rbxassetid://3926307971", RectOffset = Vector2.new(4, 244), RectSize = Vector2.new(36, 36) },
-	["zap"] = { Image = "rbxassetid://3926305904", RectOffset = Vector2.new(116, 444), RectSize = Vector2.new(36, 36) },
-	["sliders"] = { Image = "rbxassetid://3926305904", RectOffset = Vector2.new(644, 444), RectSize = Vector2.new(36, 36) },
-	["palette"] = { Image = "rbxassetid://3926305904", RectOffset = Vector2.new(44, 444), RectSize = Vector2.new(36, 36) },
-	["refresh"] = { Image = "rbxassetid://3926307971", RectOffset = Vector2.new(404, 84), RectSize = Vector2.new(36, 36) },
-	["refresh-cw"] = { Image = "rbxassetid://3926307971", RectOffset = Vector2.new(404, 84), RectSize = Vector2.new(36, 36) },
-	["play"] = { Image = "rbxassetid://3926307971", RectOffset = Vector2.new(764, 244), RectSize = Vector2.new(36, 36) },
-	["eye"] = { Image = "rbxassetid://3926305904", RectOffset = Vector2.new(84, 44), RectSize = Vector2.new(36, 36) },
-	["crosshair"] = { Image = "rbxassetid://3926305904", RectOffset = Vector2.new(204, 444), RectSize = Vector2.new(36, 36) },
-	["star"] = { Image = "rbxassetid://3926305904", RectOffset = Vector2.new(116, 4), RectSize = Vector2.new(36, 36) },
-}
 
 local SmoothOut = TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 local PopSpring = TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
@@ -117,12 +99,9 @@ local function hexToColor(hexStr)
 	)
 end
 
--- Auto-Icon Resolver: Supports URL (GitHub/raw), rbxassetid://, numeric ID, or icon name
-local iconCache = {}
-
 local function loadCustomImageAsset(url, cacheFileName)
-	if iconCache[url] then
-		return iconCache[url]
+	if type(url) ~= "string" or url == "" then
+		return nil
 	end
 	local hasHttp = pcall(function()
 		return typeof(game.HttpGet) == "function"
@@ -134,82 +113,17 @@ local function loadCustomImageAsset(url, cacheFileName)
 				if typeof(makefolder) == "function" and (typeof(isfolder) ~= "function" or not isfolder("KerrHub_Assets")) then
 					pcall(makefolder, "KerrHub_Assets")
 				end
-				local cleanName = tostring(cacheFileName or ("icon_" .. tostring(math.abs(#url * 31 + string.byte(url, 1) * 17)) .. ".png"))
-				local filePath = "KerrHub_Assets/" .. cleanName
+				local filePath = "KerrHub_Assets/" .. tostring(cacheFileName or "toggle_logo.jpg")
 				writefile(filePath, body)
 				return getcustomasset(filePath)
 			end
 			return nil
 		end)
 		if ok and type(assetId) == "string" and assetId ~= "" then
-			iconCache[url] = assetId
 			return assetId
 		end
 	end
 	return nil
-end
-
-local function applyAutoIcon(imageLabel, iconSource, onLoaded)
-	if not imageLabel or type(iconSource) ~= "string" or iconSource == "" then
-		return false
-	end
-
-	imageLabel.ImageRectOffset = Vector2.zero
-	imageLabel.ImageRectSize = Vector2.zero
-
-	-- 1. Built-in icon name (e.g. "settings", "home", "palette")
-	local named = BuiltinIcons[string.lower(iconSource)]
-	if named then
-		imageLabel.Image = named.Image
-		imageLabel.ImageRectOffset = named.RectOffset
-		imageLabel.ImageRectSize = named.RectSize
-		imageLabel.Visible = true
-		if onLoaded then
-			onLoaded(true)
-		end
-		return true
-	end
-
-	-- 2. Direct rbxassetid or numeric Roblox Asset ID
-	if string.match(iconSource, "^rbxassetid://") or string.match(iconSource, "^rbxasset://") or string.match(iconSource, "^rbxthumb://") then
-		imageLabel.Image = iconSource
-		imageLabel.Visible = true
-		if onLoaded then
-			onLoaded(true)
-		end
-		return true
-	elseif string.match(iconSource, "^%d+$") then
-		imageLabel.Image = "rbxassetid://" .. iconSource
-		imageLabel.Visible = true
-		if onLoaded then
-			onLoaded(true)
-		end
-		return true
-	end
-
-	-- 3. HTTP / GitHub raw image URL (async download + cache)
-	if string.match(iconSource, "^https?://") then
-		task.spawn(function()
-			local fileExt = string.match(iconSource, "%.([a-zA-Z0-9]+)%??") or "png"
-			local hash = 0
-			for i = 1, #iconSource do
-				hash = (hash * 31 + string.byte(iconSource, i)) % 1000000007
-			end
-			local asset = loadCustomImageAsset(iconSource, "auto_" .. tostring(hash) .. "." .. fileExt)
-			if asset and imageLabel and imageLabel.Parent then
-				imageLabel.Image = asset
-				imageLabel.Visible = true
-				if onLoaded then
-					onLoaded(true)
-				end
-			elseif onLoaded then
-				onLoaded(false)
-			end
-		end)
-		return true
-	end
-
-	return false
 end
 
 local function addTouchAnimation(guiObject, pressScale, hoverBgColor, activeBgColor, baseBgGetter)
@@ -332,7 +246,7 @@ function Library:CreateWindow(options)
 	local minSize = options.MinSize or Vector2.new(420, 280)
 	local maxSize = options.MaxSize or Vector2.new(1280, 860)
 	local defaultAccent = typeof(options.Accent) == "Color3" and options.Accent or DefaultTheme.Accent
-	local toggleLogoSource = options.ToggleLogo or options.ToggleLogoUrl or options.Icon or TOGGLE_LOGO_URL
+	local toggleLogoUrl = options.ToggleLogoUrl or TOGGLE_LOGO_URL
 	Theme.Accent = defaultAccent
 
 	local parentGui = getParentGui()
@@ -375,10 +289,12 @@ function Library:CreateWindow(options)
 		}),
 	})
 
-	-- Custom Toggle Button (Auto-loads URL, Asset ID, or Icon Name)
 	local toggleButton = create("TextButton", {
 		Name = "RoundToggleButton",
-		Text = "",
+		Text = "KH",
+		Font = Enum.Font.GothamBlack,
+		TextSize = 16,
+		TextColor3 = Theme.Text,
 		BackgroundColor3 = Theme.Sidebar,
 		ClipsDescendants = true,
 		Size = UDim2.fromOffset(56, 56),
@@ -392,41 +308,6 @@ function Library:CreateWindow(options)
 		stroke(Theme.Accent, 2, 0.1),
 	})
 
-	local fallbackLabelRow = create("Frame", {
-		Name = "FallbackBrandText",
-		BackgroundTransparency = 1,
-		Size = UDim2.fromScale(1, 1),
-		ZIndex = 31,
-		Parent = toggleButton,
-	}, {
-		create("UIListLayout", {
-			FillDirection = Enum.FillDirection.Horizontal,
-			HorizontalAlignment = Enum.HorizontalAlignment.Center,
-			VerticalAlignment = Enum.VerticalAlignment.Center,
-			Padding = UDim.new(0, 1),
-		}),
-		create("TextLabel", {
-			Text = "K",
-			Font = Enum.Font.GothamBlack,
-			TextSize = 18,
-			TextColor3 = Theme.BrandBlue,
-			BackgroundTransparency = 1,
-			AutomaticSize = Enum.AutomaticSize.X,
-			Size = UDim2.new(0, 0, 1, 0),
-			ZIndex = 31,
-		}),
-		create("TextLabel", {
-			Text = "H",
-			Font = Enum.Font.GothamBlack,
-			TextSize = 18,
-			TextColor3 = Theme.Text,
-			BackgroundTransparency = 1,
-			AutomaticSize = Enum.AutomaticSize.X,
-			Size = UDim2.new(0, 0, 1, 0),
-			ZIndex = 31,
-		}),
-	})
-
 	local toggleLogoImage = create("ImageLabel", {
 		Name = "ToggleLogoImage",
 		Image = "",
@@ -434,28 +315,22 @@ function Library:CreateWindow(options)
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
 		Visible = false,
-		ZIndex = 32,
+		ZIndex = 31,
 		Parent = toggleButton,
 	}, {
 		corner("round"),
 	})
 
-	local function applyToggleLogo(source)
-		local isNamedIcon = type(source) == "string" and BuiltinIcons[string.lower(source)] ~= nil
-		toggleLogoImage.ScaleType = isNamedIcon and Enum.ScaleType.Fit or Enum.ScaleType.Crop
-		toggleLogoImage.Size = isNamedIcon and UDim2.fromOffset(28, 28) or UDim2.fromScale(1, 1)
-		toggleLogoImage.AnchorPoint = isNamedIcon and Vector2.new(0.5, 0.5) or Vector2.zero
-		toggleLogoImage.Position = isNamedIcon and UDim2.fromScale(0.5, 0.5) or UDim2.zero
-
-		applyAutoIcon(toggleLogoImage, source, function(loaded)
-			if loaded and toggleLogoImage and toggleLogoImage.Parent then
-				toggleLogoImage.Visible = true
-				fallbackLabelRow.Visible = false
-			end
-		end)
+	local function applyToggleLogo(url)
+		local customAsset = loadCustomImageAsset(url, "kerrhub_toggle_logo.jpg")
+		if customAsset and toggleLogoImage and toggleLogoImage.Parent then
+			toggleLogoImage.Image = customAsset
+			toggleLogoImage.Visible = true
+			toggleButton.Text = ""
+		end
 	end
 
-	applyToggleLogo(toggleLogoSource)
+	task.spawn(applyToggleLogo, toggleLogoUrl)
 
 	local toggleStroke = toggleButton:FindFirstChildOfClass("UIStroke")
 	local toggleScale = create("UIScale", { Scale = 1, Parent = toggleButton })
@@ -574,6 +449,9 @@ function Library:CreateWindow(options)
 
 	local searchIcon = create("ImageLabel", {
 		Name = "SearchIcon",
+		Image = "rbxassetid://3926305904",
+		ImageRectOffset = Vector2.new(964, 324),
+		ImageRectSize = Vector2.new(36, 36),
 		ImageColor3 = Theme.SubText,
 		BackgroundTransparency = 1,
 		ZIndex = 5,
@@ -581,7 +459,6 @@ function Library:CreateWindow(options)
 		Size = UDim2.fromOffset(15, 15),
 		Parent = searchBoxFrame,
 	})
-	applyAutoIcon(searchIcon, "search")
 
 	local searchInput = create("TextBox", {
 		Name = "SearchInput",
@@ -781,8 +658,8 @@ function Library:CreateWindow(options)
 		setWindowVisible(isVisible)
 	end
 
-	function window:SetToggleLogo(source)
-		applyToggleLogo(source)
+	function window:SetToggleLogo(url)
+		applyToggleLogo(url)
 	end
 
 	function window:SetSize(width, height)
@@ -879,7 +756,7 @@ function Library:CreateWindow(options)
 			stroke(Color3.fromRGB(82, 87, 104), 1, 0),
 		})
 
-		local badgeDot = create("Frame", {
+		create("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
 			Size = UDim2.fromOffset(10, 10),
@@ -888,23 +765,6 @@ function Library:CreateWindow(options)
 		}, {
 			corner(2),
 		})
-
-		if cfg.Icon then
-			local nIcon = create("ImageLabel", {
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.5),
-				Size = UDim2.fromOffset(16, 16),
-				BackgroundTransparency = 1,
-				ImageColor3 = Color3.fromRGB(235, 238, 248),
-				Visible = false,
-				Parent = badgeBox,
-			})
-			applyAutoIcon(nIcon, cfg.Icon, function(ok)
-				if ok then
-					badgeDot.Visible = false
-				end
-			end)
-		end
 
 		create("TextLabel", {
 			Text = nTitle,
@@ -991,11 +851,7 @@ function Library:CreateWindow(options)
 		end)
 	end
 
-	-- CreateTab supports both CreateTab("Settings", "settings") and WindUI-style Tab({ Title = "Settings", Icon = "settings" })
-	function window:CreateTab(tabArg, tabIcon)
-		local tabName = type(tabArg) == "table" and (tabArg.Title or tabArg.Name or "Tab") or tostring(tabArg or "Tab")
-		local iconSource = type(tabArg) == "table" and tabArg.Icon or tabIcon
-
+	function window:CreateTab(tabName)
 		local page = create("ScrollingFrame", {
 			Name = tabName .. "_Page",
 			Size = UDim2.new(1, 0, 1, 0),
@@ -1026,7 +882,10 @@ function Library:CreateWindow(options)
 
 		local tabBtn = create("TextButton", {
 			Name = tabName .. "_Tab",
-			Text = "",
+			Text = tabName,
+			Font = Enum.Font.GothamMedium,
+			TextSize = 13,
+			TextColor3 = Theme.SubText,
 			BackgroundColor3 = Theme.Sidebar,
 			Size = UDim2.new(1, 0, 0, 34),
 			AutoButtonColor = false,
@@ -1035,40 +894,6 @@ function Library:CreateWindow(options)
 		}, {
 			corner(7),
 		})
-
-		local tabIconImg = create("ImageLabel", {
-			Name = "TabIcon",
-			BackgroundTransparency = 1,
-			ImageColor3 = Theme.SubText,
-			Position = UDim2.fromOffset(10, 9),
-			Size = UDim2.fromOffset(16, 16),
-			Visible = false,
-			ZIndex = 5,
-			Parent = tabBtn,
-		})
-
-		local tabLabel = create("TextLabel", {
-			Name = "TabLabel",
-			Text = tabName,
-			Font = Enum.Font.GothamMedium,
-			TextSize = 13,
-			TextColor3 = Theme.SubText,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(12, 0),
-			Size = UDim2.new(1, -18, 1, 0),
-			ZIndex = 5,
-			Parent = tabBtn,
-		})
-
-		if iconSource then
-			applyAutoIcon(tabIconImg, iconSource, function(ok)
-				if ok and tabLabel and tabLabel.Parent then
-					tabLabel.Position = UDim2.fromOffset(32, 0)
-					tabLabel.Size = UDim2.new(1, -38, 1, 0)
-				end
-			end)
-		end
 
 		local tabScale = create("UIScale", { Scale = 1, Parent = tabBtn })
 
@@ -1087,27 +912,19 @@ function Library:CreateWindow(options)
 		local function selectTab()
 			for _, t in ipairs(window.Tabs) do
 				t.Page.Visible = false
-				TweenService:Create(t.Button, SmoothOut, { BackgroundColor3 = Theme.Sidebar }):Play()
-				TweenService:Create(t.Label, SmoothOut, { TextColor3 = Theme.SubText }):Play()
-				if t.Icon then
-					TweenService:Create(t.Icon, SmoothOut, { ImageColor3 = Theme.SubText }):Play()
-				end
+				TweenService:Create(t.Button, SmoothOut, {
+					BackgroundColor3 = Theme.Sidebar,
+					TextColor3 = Theme.SubText,
+				}):Play()
 			end
 			page.Visible = true
-			TweenService:Create(tabBtn, SmoothOut, { BackgroundColor3 = Theme.Card }):Play()
-			TweenService:Create(tabLabel, SmoothOut, { TextColor3 = Theme.Text }):Play()
-			if tabIconImg.Visible then
-				TweenService:Create(tabIconImg, SmoothOut, { ImageColor3 = Theme.Accent }):Play()
-			end
+			TweenService:Create(tabBtn, SmoothOut, {
+				BackgroundColor3 = Theme.Card,
+				TextColor3 = Theme.Text,
+			}):Play()
 			window.ActiveTab = tabName
 			applySearchFilter()
 		end
-
-		registerAccentElement(function(newAccent)
-			if window.ActiveTab == tabName and tabIconImg.Visible then
-				tabIconImg.ImageColor3 = newAccent
-			end
-		end)
 
 		tabBtn.MouseButton1Click:Connect(selectTab)
 
@@ -1115,8 +932,6 @@ function Library:CreateWindow(options)
 			Name = tabName,
 			Page = page,
 			Button = tabBtn,
-			Label = tabLabel,
-			Icon = tabIconImg,
 			_items = {},
 		}
 		table.insert(window.Tabs, tabObj)
@@ -1132,31 +947,9 @@ function Library:CreateWindow(options)
 			})
 		end
 
-		local function attachItemIcon(parentCard, iconSrc, titleLabel, defaultX, rightReserve)
-			if not iconSrc then
-				return
-			end
-			local itemIcon = create("ImageLabel", {
-				Name = "ItemIcon",
-				BackgroundTransparency = 1,
-				ImageColor3 = Theme.SubText,
-				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.new(0, defaultX, 0.5, 0),
-				Size = UDim2.fromOffset(15, 15),
-				Visible = false,
-				Parent = parentCard,
-			})
-			applyAutoIcon(itemIcon, iconSrc, function(ok)
-				if ok and titleLabel and titleLabel.Parent then
-					titleLabel.Position = UDim2.fromOffset(defaultX + 21, titleLabel.Position.Y.Offset)
-					titleLabel.Size = UDim2.new(titleLabel.Size.X.Scale, rightReserve - 21, titleLabel.Size.Y.Scale, titleLabel.Size.Y.Offset)
-				end
-			end)
-		end
-
 		function tabObj:AddButton(cfg)
 			cfg = cfg or {}
-			local itemName = cfg.Title or cfg.Name or "Button"
+			local itemName = cfg.Name or "Button"
 			local actionText = tostring(cfg.ActionText or "Run")
 
 			local btnCard = create("TextButton", {
@@ -1170,7 +963,7 @@ function Library:CreateWindow(options)
 				stroke(Theme.Stroke, 1, 0),
 			})
 
-			local titleLbl = create("TextLabel", {
+			create("TextLabel", {
 				Text = itemName,
 				Font = Enum.Font.GothamMedium,
 				TextSize = 12,
@@ -1181,8 +974,6 @@ function Library:CreateWindow(options)
 				Size = UDim2.new(1, -80, 1, 0),
 				Parent = btnCard,
 			})
-
-			attachItemIcon(btnCard, cfg.Icon, titleLbl, 12, -80)
 
 			local runLabel = create("TextLabel", {
 				Text = actionText,
@@ -1215,7 +1006,7 @@ function Library:CreateWindow(options)
 
 		function tabObj:AddToggle(cfg)
 			cfg = cfg or {}
-			local itemName = cfg.Title or cfg.Name or "Toggle"
+			local itemName = cfg.Name or "Toggle"
 			local state = cfg.Default == true
 
 			local card = create("Frame", {
@@ -1227,7 +1018,7 @@ function Library:CreateWindow(options)
 				stroke(Theme.Stroke, 1, 0),
 			})
 
-			local titleLbl = create("TextLabel", {
+			create("TextLabel", {
 				Text = itemName,
 				Font = Enum.Font.GothamMedium,
 				TextSize = 12,
@@ -1238,8 +1029,6 @@ function Library:CreateWindow(options)
 				Size = UDim2.new(1, -66, 1, 0),
 				Parent = card,
 			})
-
-			attachItemIcon(card, cfg.Icon, titleLbl, 12, -66)
 
 			local switch = create("TextButton", {
 				Text = "",
@@ -1309,7 +1098,7 @@ function Library:CreateWindow(options)
 
 		function tabObj:AddSlider(cfg)
 			cfg = cfg or {}
-			local itemName = cfg.Title or cfg.Name or "Slider"
+			local itemName = cfg.Name or "Slider"
 			local minVal = tonumber(cfg.Min) or 0
 			local maxVal = tonumber(cfg.Max) or 100
 			if maxVal <= minVal then
@@ -1353,8 +1142,6 @@ function Library:CreateWindow(options)
 				Size = UDim2.new(0.42, -12, 1, 0),
 				Parent = card,
 			})
-
-			attachItemIcon(card, cfg.Icon, titleLabel, 12, -12)
 
 			local trackHitBox = create("TextButton", {
 				Name = "SliderTrackHitBox",
@@ -1454,7 +1241,8 @@ function Library:CreateWindow(options)
 				end
 			end)
 
-			local sliding, activeSlideInput = false, nil
+			local sliding = false
+			local activeSlideInput = nil
 
 			local function applyRatioVisual(ratio, animate)
 				ratio = math.clamp(ratio, 0, 1)
@@ -1577,7 +1365,7 @@ function Library:CreateWindow(options)
 
 		function tabObj:AddDropdown(cfg)
 			cfg = cfg or {}
-			local itemName = cfg.Title or cfg.Name or "Dropdown"
+			local itemName = cfg.Name or "Dropdown"
 			local optionsList = type(cfg.Options) == "table" and cfg.Options or {}
 			local selected = nil
 
@@ -1616,7 +1404,7 @@ function Library:CreateWindow(options)
 				Parent = card,
 			})
 
-			local titleLbl = create("TextLabel", {
+			create("TextLabel", {
 				Text = itemName,
 				Font = Enum.Font.GothamMedium,
 				TextSize = 12,
@@ -1627,8 +1415,6 @@ function Library:CreateWindow(options)
 				Size = UDim2.new(0.48, -12, 1, 0),
 				Parent = topBtn,
 			})
-
-			attachItemIcon(topBtn, cfg.Icon, titleLbl, 12, -12)
 
 			local valuePill = create("TextLabel", {
 				Text = tostring(selected or "None") .. "  ▾",
@@ -1744,7 +1530,7 @@ function Library:CreateWindow(options)
 
 		function tabObj:AddKeybind(cfg)
 			cfg = cfg or {}
-			local itemName = cfg.Title or cfg.Name or "Keybind"
+			local itemName = cfg.Name or "Keybind"
 			local currentKey = typeof(cfg.Default) == "EnumItem" and cfg.Default or nil
 			local listening = false
 
@@ -1757,7 +1543,7 @@ function Library:CreateWindow(options)
 				stroke(Theme.Stroke, 1, 0),
 			})
 
-			local titleLbl = create("TextLabel", {
+			create("TextLabel", {
 				Text = itemName,
 				Font = Enum.Font.GothamMedium,
 				TextSize = 12,
@@ -1768,8 +1554,6 @@ function Library:CreateWindow(options)
 				Size = UDim2.new(1, -112, 1, 0),
 				Parent = card,
 			})
-
-			attachItemIcon(card, cfg.Icon, titleLbl, 12, -112)
 
 			local bindBtn = create("TextButton", {
 				Text = currentKey and currentKey.Name or "None",
@@ -1848,7 +1632,7 @@ function Library:CreateWindow(options)
 
 		function tabObj:AddColorPicker(cfg)
 			cfg = cfg or {}
-			local itemName = cfg.Title or cfg.Name or "Color"
+			local itemName = cfg.Name or "Color"
 			local currentColor = typeof(cfg.Default) == "Color3" and cfg.Default or Theme.Accent
 			local applyToTheme = cfg.ApplyToTheme ~= false
 
@@ -1882,7 +1666,7 @@ function Library:CreateWindow(options)
 				Parent = card,
 			})
 
-			local titleLbl = create("TextLabel", {
+			create("TextLabel", {
 				Text = itemName,
 				Font = Enum.Font.GothamMedium,
 				TextSize = 12,
@@ -1893,8 +1677,6 @@ function Library:CreateWindow(options)
 				Size = UDim2.new(0.42, -12, 1, 0),
 				Parent = topRow,
 			})
-
-			attachItemIcon(topRow, cfg.Icon, titleLbl, 12, -12)
 
 			local swatchRow = create("Frame", {
 				BackgroundTransparency = 1,
@@ -2173,7 +1955,6 @@ function Library:CreateWindow(options)
 			cfg = cfg or {}
 			return tabObj:AddButton({
 				Name = cfg.Name or "Reset",
-				Icon = cfg.Icon or "refresh-cw",
 				ActionText = cfg.ActionText or "Reset",
 				Callback = function()
 					window:ResetAccent()
@@ -2183,7 +1964,6 @@ function Library:CreateWindow(options)
 					window:Notify({
 						Title = "Reset Complete",
 						Message = "Default accent restored",
-						Icon = "refresh-cw",
 						Duration = 2,
 						Accent = window.DefaultAccent,
 					})
@@ -2197,28 +1977,25 @@ function Library:CreateWindow(options)
 	return window
 end
 
--- Setup
 local Win = Library:CreateWindow({
 	Title = "Kerr Hub",
 	Subtitle = "",
 	ToggleKey = Enum.KeyCode.RightShift,
-	ToggleLogo = TOGGLE_LOGO_URL, -- Accepts GitHub URL, "rbxassetid://...", ya "shield"
+	ToggleLogoUrl = TOGGLE_LOGO_URL,
 	Size = UDim2.fromOffset(720, 460),
 	MaxSize = Vector2.new(1280, 860),
 })
 
-local SettingsTab = Win:CreateTab("Settings", "settings")
+local SettingsTab = Win:CreateTab("Settings")
 
 SettingsTab:AddColorPicker({
 	Name = "Custom Accent",
-	Icon = "palette",
 	Default = Theme.Accent,
 	ApplyToTheme = true,
 	Callback = function(color, hex)
 		Win:Notify({
 			Title = "Accent Updated",
 			Message = "Color set to " .. hex,
-			Icon = "palette",
 			Duration = 2,
 			Accent = color,
 		})
@@ -2227,5 +2004,4 @@ SettingsTab:AddColorPicker({
 
 SettingsTab:AddResetButton({
 	Name = "Reset",
-	Icon = "refresh-cw",
 })
