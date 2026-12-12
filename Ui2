@@ -21,7 +21,6 @@ local Theme = {
 
 local LOGO_URL = "https://raw.githubusercontent.com/KerrHub/Kerrhub.png/refs/heads/main/2f08b843f04c28f61a85d3f16544539e.jpg"
 
--- Load custom image safely via customasset / getcustomasset if available, or fallback to URL
 local function GetImageAsset(url, fileName)
 	if writefile and getcustomasset then
 		local ok, data = pcall(function()
@@ -64,7 +63,12 @@ local MainStroke = Instance.new("UIStroke", MainFrame)
 MainStroke.Color = Theme.Border
 MainStroke.Thickness = 1
 
--- Big Round Custom Logo Toggle Button (72x72 circular)
+-- UIScale applied cleanly to MainFrame so Scale slider resizes the UI accurately
+local MainScale = Instance.new("UIScale")
+MainScale.Name = "MainUIScale"
+MainScale.Scale = 1
+MainScale.Parent = MainFrame
+
 local OpenBtn = Instance.new("ImageButton")
 OpenBtn.Name = "ToggleBtn"
 OpenBtn.Size = UDim2.new(0, 72, 0, 72)
@@ -139,7 +143,6 @@ SidebarDivider.BackgroundColor3 = Theme.Border
 SidebarDivider.BorderSizePixel = 0
 SidebarDivider.Parent = Sidebar
 
--- Brand Title ("KERR" in Blue + "HUB" in White)
 local BrandHolder = Instance.new("Frame")
 BrandHolder.Name = "BrandHolder"
 BrandHolder.Size = UDim2.new(1, 0, 0, 62)
@@ -355,74 +358,6 @@ local function AddSectionHeader(parent, text)
 	Header.Parent = parent
 end
 
-local function AddToggle(parent, text, default, callback)
-	local State = default or false
-
-	local Row = Instance.new("TextButton")
-	Row.Size = UDim2.new(1, -6, 0, 28)
-	Row.BackgroundTransparency = 1
-	Row.Text = ""
-	Row.AutoButtonColor = false
-	Row.Parent = parent
-
-	local Title = Instance.new("TextLabel")
-	Title.Size = UDim2.new(1, -46, 1, 0)
-	Title.Position = UDim2.new(0, 10, 0, 0)
-	Title.BackgroundTransparency = 1
-	Title.Text = text
-	Title.Font = Enum.Font.GothamMedium
-	Title.TextSize = 12
-	Title.TextColor3 = State and Theme.TextPrimary or Theme.TextSecondary
-	Title.TextXAlignment = Enum.TextXAlignment.Left
-	Title.Parent = Row
-
-	local SwitchBg = Instance.new("Frame")
-	SwitchBg.Size = UDim2.new(0, 32, 0, 16)
-	SwitchBg.Position = UDim2.new(1, -36, 0.5, -8)
-	SwitchBg.BackgroundColor3 = State and Theme.Accent or Theme.ElementBg
-	SwitchBg.BorderSizePixel = 0
-	SwitchBg.Parent = Row
-
-	Instance.new("UICorner", SwitchBg).CornerRadius = UDim.new(1, 0)
-	local SwitchStroke = Instance.new("UIStroke", SwitchBg)
-	SwitchStroke.Color = State and Theme.Accent or Theme.Border
-	SwitchStroke.Thickness = 1
-
-	local Knob = Instance.new("Frame")
-	Knob.Size = UDim2.new(0, 12, 0, 12)
-	Knob.Position = State and UDim2.new(1, -14, 0.5, -6) or UDim2.new(0, 2, 0.5, -6)
-	Knob.BackgroundColor3 = Theme.TextPrimary
-	Knob.BorderSizePixel = 0
-	Knob.Parent = SwitchBg
-
-	Instance.new("UICorner", Knob).CornerRadius = UDim.new(1, 0)
-
-	local function SetState(val)
-		State = val
-		TweenService:Create(SwitchBg, TweenInfo.new(0.18, Enum.EasingStyle.Quad), {
-			BackgroundColor3 = State and Theme.Accent or Theme.ElementBg
-		}):Play()
-		TweenService:Create(SwitchStroke, TweenInfo.new(0.18, Enum.EasingStyle.Quad), {
-			Color = State and Theme.Accent or Theme.Border
-		}):Play()
-		TweenService:Create(Knob, TweenInfo.new(0.18, Enum.EasingStyle.Quad), {
-			Position = State and UDim2.new(1, -14, 0.5, -6) or UDim2.new(0, 2, 0.5, -6)
-		}):Play()
-		TweenService:Create(Title, TweenInfo.new(0.15), {
-			TextColor3 = State and Theme.TextPrimary or Theme.TextSecondary
-		}):Play()
-		if callback then
-			callback(State)
-		end
-	end
-
-	Row.MouseButton1Click:Connect(function()
-		SetState(not State)
-	end)
-
-	return { Set = SetState, Get = function() return State end }
-end
-
 local function AddKeybind(parent, labelText, defaultKeyName, callback)
 	local Row = Instance.new("Frame")
 	Row.Size = UDim2.new(1, -6, 0, 28)
@@ -477,6 +412,11 @@ local function AddKeybind(parent, labelText, defaultKeyName, callback)
 			if callback then callback(input.UserInputType) end
 		end
 	end)
+end
+
+-- Account for active UIScale when reading screen input positions
+local function GetEffectiveScale()
+	return MainScale and MainScale.Scale or 1
 end
 
 local function AddSlider(parent, labelText, minVal, maxVal, defaultVal, decimals, callback)
@@ -549,8 +489,11 @@ local function AddSlider(parent, labelText, minVal, maxVal, defaultVal, decimals
 
 	local Sliding = false
 	local function UpdateFromInput(input)
-		local relX = math.clamp(input.Position.X - Track.AbsolutePosition.X, 0, Track.AbsoluteSize.X)
-		local alpha = relX / Track.AbsoluteSize.X
+		local scaleFactor = GetEffectiveScale()
+		local scaledWidth = Track.AbsoluteSize.X * scaleFactor
+		if scaledWidth <= 0 then return end
+		local relX = math.clamp(input.Position.X - Track.AbsolutePosition.X, 0, scaledWidth)
+		local alpha = relX / scaledWidth
 		local raw = minVal + (maxVal - minVal) * alpha
 		if not decimals or decimals == 0 then
 			raw = math.floor(raw + 0.5)
@@ -677,23 +620,20 @@ local function AddDropdown(parent, labelText, options, defaultOption, callback)
 end
 
 -- ==========================================
--- SETTING TAB
+-- SETTING TAB (OPTIONS 1-5 REMOVED, SCALE WORKING)
 -- ==========================================
 AddCategory("Other")
 local SettingPage = AddTab("Setting", "@", "Setting")
 
 local SetLeft, SetRight = CreatePageColumns(SettingPage)
 
-AddSectionHeader(SetLeft, "General Options")
-AddToggle(SetLeft, "Option 1", false)
-AddToggle(SetLeft, "Option 2", false)
-AddToggle(SetLeft, "Option 3", false)
-AddToggle(SetLeft, "Option 4", false)
-AddToggle(SetLeft, "Option 5", false)
+AddSectionHeader(SetLeft, "Display")
+AddSlider(SetLeft, "Scale", 50, 150, 100, 0, function(val)
+	MainScale.Scale = val / 100
+end)
 
 AddSectionHeader(SetRight, "UI & Controls")
 AddKeybind(SetRight, "Bind:", "RightShift")
-AddSlider(SetRight, "Scale", 50, 150, 100, 0)
 AddDropdown(SetRight, "Profile", { "Default", "Profile 1", "Profile 2" }, "Default")
 
 if Tabs[1] then
