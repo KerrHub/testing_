@@ -4,8 +4,8 @@ local UserInputService = game:GetService("UserInputService")
 local CoreGui = game:GetService("CoreGui")
 
 local TargetGui = (gethui and gethui()) or CoreGui
-if TargetGui:FindFirstChild("KerrUI") then
-	TargetGui.KerrUI:Destroy()
+if TargetGui:FindFirstChild("KerrHubUI") then
+	TargetGui.KerrHubUI:Destroy()
 end
 
 local Theme = {
@@ -19,8 +19,33 @@ local Theme = {
 	TextMuted = Color3.fromRGB(95, 100, 115),
 }
 
+local LOGO_URL = "https://raw.githubusercontent.com/KerrHub/Kerrhub.png/refs/heads/main/2f08b843f04c28f61a85d3f16544539e.jpg"
+
+-- Load custom image safely via customasset / getcustomasset if available, or fallback to URL
+local function GetImageAsset(url, fileName)
+	if writefile and getcustomasset then
+		local ok, data = pcall(function()
+			return game:HttpGet(url)
+		end)
+		if ok and data and #data > 0 then
+			local savedOk = pcall(function()
+				writefile(fileName, data)
+			end)
+			if savedOk then
+				local assetOk, assetId = pcall(getcustomasset, fileName)
+				if assetOk and assetId then
+					return assetId
+				end
+			end
+		end
+	end
+	return url
+end
+
+local LogoAssetId = GetImageAsset(LOGO_URL, "kerr_hub_toggle_logo.jpg")
+
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "KerrUI"
+ScreenGui.Name = "KerrHubUI"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.Parent = TargetGui
@@ -39,16 +64,15 @@ local MainStroke = Instance.new("UIStroke", MainFrame)
 MainStroke.Color = Theme.Border
 MainStroke.Thickness = 1
 
--- Big Round Toggle Button (64x64 circular)
-local OpenBtn = Instance.new("TextButton")
+-- Big Round Custom Logo Toggle Button (72x72 circular)
+local OpenBtn = Instance.new("ImageButton")
 OpenBtn.Name = "ToggleBtn"
-OpenBtn.Size = UDim2.new(0, 64, 0, 64)
-OpenBtn.Position = UDim2.new(0, 18, 0.5, -32)
+OpenBtn.Size = UDim2.new(0, 72, 0, 72)
+OpenBtn.Position = UDim2.new(0, 18, 0.5, -36)
 OpenBtn.BackgroundColor3 = Theme.SidebarBg
-OpenBtn.Text = "K"
-OpenBtn.Font = Enum.Font.GothamBlack
-OpenBtn.TextSize = 26
-OpenBtn.TextColor3 = Theme.TextPrimary
+OpenBtn.Image = LogoAssetId
+OpenBtn.ScaleType = Enum.ScaleType.Crop
+OpenBtn.AutoButtonColor = false
 OpenBtn.Parent = ScreenGui
 
 Instance.new("UICorner", OpenBtn).CornerRadius = UDim.new(1, 0)
@@ -115,14 +139,44 @@ SidebarDivider.BackgroundColor3 = Theme.Border
 SidebarDivider.BorderSizePixel = 0
 SidebarDivider.Parent = Sidebar
 
-local BrandTitle = Instance.new("TextLabel")
-BrandTitle.Size = UDim2.new(1, 0, 0, 62)
-BrandTitle.BackgroundTransparency = 1
-BrandTitle.Text = "KERR"
-BrandTitle.Font = Enum.Font.GothamBlack
-BrandTitle.TextSize = 23
-BrandTitle.TextColor3 = Theme.TextPrimary
-BrandTitle.Parent = Sidebar
+-- Brand Title ("KERR" in Blue + "HUB" in White)
+local BrandHolder = Instance.new("Frame")
+BrandHolder.Name = "BrandHolder"
+BrandHolder.Size = UDim2.new(1, 0, 0, 62)
+BrandHolder.BackgroundTransparency = 1
+BrandHolder.Parent = Sidebar
+
+local BrandLayout = Instance.new("UIListLayout")
+BrandLayout.FillDirection = Enum.FillDirection.Horizontal
+BrandLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+BrandLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+BrandLayout.SortOrder = Enum.SortOrder.LayoutOrder
+BrandLayout.Padding = UDim.new(0, 5)
+BrandLayout.Parent = BrandHolder
+
+local BrandKerr = Instance.new("TextLabel")
+BrandKerr.Name = "BrandKerr"
+BrandKerr.Size = UDim2.new(0, 0, 0, 30)
+BrandKerr.AutomaticSize = Enum.AutomaticSize.X
+BrandKerr.BackgroundTransparency = 1
+BrandKerr.Text = "KERR"
+BrandKerr.Font = Enum.Font.GothamBlack
+BrandKerr.TextSize = 22
+BrandKerr.TextColor3 = Theme.Accent
+BrandKerr.LayoutOrder = 1
+BrandKerr.Parent = BrandHolder
+
+local BrandHub = Instance.new("TextLabel")
+BrandHub.Name = "BrandHub"
+BrandHub.Size = UDim2.new(0, 0, 0, 30)
+BrandHub.AutomaticSize = Enum.AutomaticSize.X
+BrandHub.BackgroundTransparency = 1
+BrandHub.Text = "HUB"
+BrandHub.Font = Enum.Font.GothamBlack
+BrandHub.TextSize = 22
+BrandHub.TextColor3 = Theme.TextPrimary
+BrandHub.LayoutOrder = 2
+BrandHub.Parent = BrandHolder
 
 local TabList = Instance.new("ScrollingFrame")
 TabList.Size = UDim2.new(1, 0, 1, -66)
@@ -623,7 +677,7 @@ local function AddDropdown(parent, labelText, options, defaultOption, callback)
 end
 
 -- ==========================================
--- ONLY "SETTING" TAB REMAINS
+-- SETTING TAB
 -- ==========================================
 AddCategory("Other")
 local SettingPage = AddTab("Setting", "@", "Setting")
