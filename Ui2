@@ -427,6 +427,7 @@ local function CreatePageColumns(page)
 	return LeftCol, RightCol
 end
 
+-- Renders the bi-crosshair reticle icon in Theme.Accent
 local function BuildCrosshairIcon(parent)
 	local holder = Instance.new("Frame")
 	holder.Name = "CrosshairIcon"
@@ -476,6 +477,7 @@ local function BuildCrosshairIcon(parent)
 	return holder
 end
 
+-- Renders the bi-activity pulse icon using crisp vector segments (no raw SVG XML in Luau)
 local function BuildActivityIcon(parent)
 	local holder = Instance.new("Frame")
 	holder.Name = "ActivityIcon"
@@ -513,6 +515,7 @@ local function BuildActivityIcon(parent)
 	return holder
 end
 
+-- Renders the bi-incognito spy hat + glasses icon using UI elements in Theme.Accent
 local function BuildIncognitoIcon(parent)
 	local holder = Instance.new("Frame")
 	holder.Name = "IncognitoIcon"
@@ -584,6 +587,7 @@ local function BuildIncognitoIcon(parent)
 	return holder
 end
 
+-- Renders the bi-gear-fill cogwheel icon in Theme.Accent
 local function BuildGearFillIcon(parent)
 	local holder = Instance.new("Frame")
 	holder.Name = "GearFillIcon"
@@ -1569,12 +1573,13 @@ local function createVisualsModule(ctx)
 end
 
 -- ==========================================
--- COMBAT TAB STATE & HELPERS
+-- COMBAT TAB STATE & HELPERS (AIMBOT, SILENT AIM, AIMLOCK, VISIBLE CHECK, TEAM CHECK, TARGET PARTS, DISTANCE, SMOOTHNESS)
 -- ==========================================
 local Aimbot = false
 local SilentAim = false
 local AimlockEnabled = false
 local VisibleCheck = true
+local TeamCheck = false
 local TargetPartMode = "Head" -- "Head", "Torso", "HumanoidRootPart"
 local MaxAimDistance = 500
 local AimSmoothness = 0.25 -- 0.05 (very smooth) to 1.00 (instant)
@@ -1595,23 +1600,6 @@ Players.PlayerRemoving:Connect(function(pObj)
 		LockedPlayer = nil
 	end
 end)
-
-local function isTeammate(pObj)
-	if not pObj or pObj == LocalPlayer then
-		return true
-	end
-	if LocalPlayer.Team ~= nil and pObj.Team ~= nil then
-		if LocalPlayer.Team == pObj.Team then
-			return true
-		end
-	end
-	if LocalPlayer.TeamColor ~= nil and pObj.TeamColor ~= nil then
-		if LocalPlayer.Team == nil and pObj.Team == nil and LocalPlayer.TeamColor == pObj.TeamColor then
-			return true
-		end
-	end
-	return false
-end
 
 local FovGui = Instance.new("ScreenGui")
 FovGui.Name = "KerrHubFovGui"
@@ -1647,6 +1635,19 @@ local CircleStroke = Instance.new("UIStroke", Circle)
 CircleStroke.Color = Theme.Accent
 CircleStroke.Thickness = 1.5
 CircleStroke.Transparency = 0.1
+
+local function isSameTeam(pObj)
+	if not TeamCheck or not pObj then
+		return false
+	end
+	if LocalPlayer.Team ~= nil and pObj.Team ~= nil then
+		return LocalPlayer.Team == pObj.Team
+	end
+	if LocalPlayer.TeamColor ~= nil and pObj.TeamColor ~= nil then
+		return LocalPlayer.TeamColor == pObj.TeamColor
+	end
+	return false
+end
 
 local sharedRayParams = RaycastParams.new()
 sharedRayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -1714,7 +1715,11 @@ local function computePredictedPosition(targetPart, cam)
 end
 
 local function isPlayerTargetValid(pObj, screenCenter, originPos, ignoreFov)
-	if not pObj or pObj == LocalPlayer or isTeammate(pObj) or not pObj.Character then
+	if not pObj or pObj == LocalPlayer or not pObj.Character then
+		return false, nil, math.huge
+	end
+
+	if isSameTeam(pObj) then
 		return false, nil, math.huge
 	end
 
@@ -1868,12 +1873,13 @@ do
 end
 
 -- ==========================================
--- MOMENT TAB STATE & MOVEMENT + ANTI-FLING LOGIC
+-- MOMENT TAB STATE & MOVEMENT + NOCLIP + ANTI-FLING LOGIC
 -- ==========================================
 local SpeedEnabled = false
 local SpeedValue = 16
 local JumpEnabled = false
 local JumpValue = 50
+local NoclipEnabled = false
 local AntiFlingEnabled = false
 local defaultWalkSpeed = 16
 local defaultJumpPower = 50
@@ -1884,6 +1890,7 @@ local MAX_SAFE_LINEAR_SPEED = 140
 local MAX_SAFE_ANGULAR_SPEED = 35
 local MAX_SAFE_PART_SPEED = 160
 local playerCollisionBackup = {}
+local noclipCollisionBackup = {}
 
 local function captureDefaultMovement(hum)
 	if not hum then return end
@@ -1932,6 +1939,40 @@ local function restoreMovementDefaults()
 		else
 			hum.JumpHeight = defaultJumpHeight
 		end
+	end
+end
+
+local function applyNoclipStep(char)
+	if not NoclipEnabled or not char then return end
+	for _, part in ipairs(char:GetDescendants()) do
+		if part:IsA("BasePart") then
+			if noclipCollisionBackup[part] == nil then
+				noclipCollisionBackup[part] = part.CanCollide
+			end
+			if part.CanCollide then
+				part.CanCollide = false
+			end
+		end
+	end
+end
+
+local function restoreNoclipCollisions()
+	for part, prevCollide in pairs(noclipCollisionBackup) do
+		if part and part.Parent then
+			pcall(function()
+				part.CanCollide = prevCollide
+			end)
+		end
+		noclipCollisionBackup[part] = nil
+	end
+end
+
+local function setNoclip(enabled)
+	NoclipEnabled = enabled and true or false
+	if NoclipEnabled then
+		applyNoclipStep(LocalPlayer.Character)
+	else
+		restoreNoclipCollisions()
 	end
 end
 
@@ -2027,10 +2068,14 @@ local function setAntiFling(enabled)
 end
 
 trackConn(LocalPlayer.CharacterAdded:Connect(function(char)
+	table.clear(noclipCollisionBackup)
 	local hum = char:WaitForChild("Humanoid", 10)
 	if hum then
 		captureDefaultMovement(hum)
 		applyMovementToHumanoid(hum)
+		if NoclipEnabled then
+			applyNoclipStep(char)
+		end
 		if AntiFlingEnabled then
 			applyAntiFlingStep(char, hum)
 		end
@@ -2038,7 +2083,7 @@ trackConn(LocalPlayer.CharacterAdded:Connect(function(char)
 end))
 
 -- ==========================================
--- SIDEBAR TABS
+-- SIDEBAR TABS: COMBAT (CROSSHAIR), VISUAL (INCOGNITO), MOMENT (ACTIVITY), SETTING (GEAR-FILL)
 -- ==========================================
 AddCategory("Main")
 local CombatPage = AddTab("Combat", "crosshair", "Combat")
@@ -2048,6 +2093,7 @@ local MomentPage = AddTab("Moment", "activity", "Moment")
 AddCategory("Other")
 local SettingPage = AddTab("Setting", "gear-fill", "Setting")
 
+-- Initialize Visuals Module
 local Visuals = createVisualsModule({
 	Players = Players,
 	RunService = RunService,
@@ -2097,6 +2143,13 @@ AddToggle(CombatLeft, "Visible Check", true, function(v)
 	VisibleCheck = v
 end)
 
+AddToggle(CombatLeft, "Team Check", false, function(v)
+	TeamCheck = v
+	if TeamCheck and LockedPlayer and isSameTeam(LockedPlayer) then
+		LockedPlayer = nil
+	end
+end)
+
 AddDropdown(CombatLeft, "Target Parts", { "Head", "Torso", "HumanoidRootPart" }, "Head", function(opt)
 	TargetPartMode = opt
 	LockedPlayer = nil
@@ -2143,7 +2196,7 @@ AddToggle(VisualRight, "Crosshair", false, function(v)
 end)
 
 -- ==========================================
--- MOMENT TAB UI CONTROLS (SPEED, JUMP & ANTI-FLING)
+-- MOMENT TAB UI CONTROLS (SPEED, JUMP, NOCLIP & ANTI-FLING)
 -- ==========================================
 local MomentLeft, MomentRight = CreatePageColumns(MomentPage)
 
@@ -2190,6 +2243,10 @@ AddSlider(MomentRight, "Jump Power", 50, 250, 50, 0, nil, function(v)
 end)
 
 AddSectionHeader(MomentRight, "Protection")
+AddToggle(MomentRight, "Noclip", false, function(v)
+	setNoclip(v)
+end)
+
 AddToggle(MomentRight, "Anti Fling", false, function(v)
 	setAntiFling(v)
 end)
@@ -2218,6 +2275,9 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 	if hum and (SpeedEnabled or JumpEnabled) then
 		applyMovementToHumanoid(hum)
 	end
+	if NoclipEnabled then
+		applyNoclipStep(char)
+	end
 	if AntiFlingEnabled then
 		applyAntiFlingStep(char, hum)
 	end
@@ -2236,6 +2296,7 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 		Circle.Size = UDim2.fromOffset(diameter, diameter)
 		GlowCircle.Position = UDim2.fromOffset(screenCenter.X, screenCenter.Y)
 		GlowCircle.Size = UDim2.fromOffset(diameter, diameter)
+
 		CircleStroke.Color = Theme.Accent
 		GlowStroke.Color = Theme.Accent
 	end
@@ -2255,6 +2316,7 @@ end))
 ScreenGui.Destroying:Connect(function()
 	scriptUnloaded = true
 	LockedPlayer = nil
+	setNoclip(false)
 	setAntiFling(false)
 	restoreMovementDefaults()
 	for _, conn in ipairs(trackedConnections) do
